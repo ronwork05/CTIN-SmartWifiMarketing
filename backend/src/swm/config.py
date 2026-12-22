@@ -59,6 +59,7 @@ class Settings(BaseModel):
 
     database_url: SecretStr
     app_secret_key: SecretStr
+    csrf_secret_key: SecretStr | None = None
     mac_hash_pepper: SecretStr
     mac_hash_key_version: str = Field(default="v1", min_length=1, max_length=32)
     pii_encryption_key: SecretStr
@@ -73,6 +74,11 @@ class Settings(BaseModel):
     def is_dev_like(self) -> bool:
         """Return True only in explicit dev or CI environments."""
         return self.env in {AppEnv.DEV, AppEnv.CI}
+
+    @property
+    def effective_csrf_secret_key(self) -> SecretStr:
+        """Return dedicated CSRF signing key when configured, else fall back to app_secret_key."""
+        return self.csrf_secret_key if self.csrf_secret_key is not None else self.app_secret_key
 
     @model_validator(mode="after")
     def _validate_security_posture(self) -> Settings:
@@ -110,6 +116,15 @@ class Settings(BaseModel):
             if _contains_disallowed_marker(val):
                 raise ValueError(f"{field_name} contains a forbidden default/placeholder marker.")
 
+        if self.csrf_secret_key is not None:
+            csrf_val = self.csrf_secret_key.get_secret_value().strip()
+            if len(csrf_val) < _MIN_SECRET_LENGTH:
+                raise ValueError(
+                    f"csrf_secret_key must be at least {_MIN_SECRET_LENGTH} characters in non-dev."
+                )
+            if _contains_disallowed_marker(csrf_val):
+                raise ValueError("csrf_secret_key contains a forbidden default/placeholder marker.")
+
         return self
 
     @classmethod
@@ -140,12 +155,20 @@ class Settings(BaseModel):
         else:
             raise ValueError(f"Unsupported SWM_LOG_LEVEL: {raw_log_level}")
 
+        raw_csrf_key = source.get("SWM_CSRF_SECRET_KEY")
+        csrf_secret_key = (
+            SecretStr(raw_csrf_key.strip())
+            if raw_csrf_key is not None and raw_csrf_key.strip()
+            else None
+        )
+
         return cls(
             env=env,
             service_name=source.get("SWM_SERVICE_NAME", "swm-backend").strip() or "swm-backend",
             log_level=log_level,
             database_url=_require_or_dev_default("SWM_DATABASE_URL", _DEV_DATABASE_URL),
             app_secret_key=_require_or_dev_default("SWM_APP_SECRET_KEY", _DEV_APP_SECRET_KEY),
+            csrf_secret_key=csrf_secret_key,
             mac_hash_pepper=_require_or_dev_default("SWM_MAC_HASH_PEPPER", _DEV_MAC_HASH_PEPPER),
             mac_hash_key_version=source.get("SWM_MAC_HASH_KEY_VERSION", "v1").strip() or "v1",
             pii_encryption_key=_require_or_dev_default("SWM_PII_ENCRYPTION_KEY", _DEV_PII_KEY_B64),

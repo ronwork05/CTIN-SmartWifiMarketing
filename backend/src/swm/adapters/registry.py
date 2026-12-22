@@ -114,4 +114,17 @@ class AdapterRegistry:
             raise MockAdapterDisallowedError()
 
 
-__all__ = ["DEV_LIKE_ENVS", "MOCK_VENDOR_CODE", "AdapterRegistry"]
+def build_default_registry(settings: Settings) -> AdapterRegistry:
+    """Register production adapters and (dev/ci only) MockAdapter inside ``adapters/`` (INV-5)."""
+    from swm.adapters.hpe_instant_on import HpeInstantOnAdapter
+    from swm.adapters.mock import MockAdapter
+
+    registry = AdapterRegistry.from_settings(settings)
+    registry.register(HpeInstantOnAdapter.from_settings(settings))
+    if settings.is_dev_like and settings.allow_mock_adapter:
+        registry.register(MockAdapter.from_settings(settings))
+    registry.assert_environment_policy()
+    return registry
+
+
+__all__ = ["DEV_LIKE_ENVS", "MOCK_VENDOR_CODE", "AdapterRegistry", "build_default_registry"]

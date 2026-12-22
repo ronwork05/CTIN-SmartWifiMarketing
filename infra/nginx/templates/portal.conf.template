@@ -47,6 +47,13 @@ server {
         limit_except GET HEAD { deny all; }
         limit_req zone=swm_portal_entry burst=20 nodelay;
         limit_conn swm_conn_per_ip 15;
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header X-Request-ID;
+        proxy_hide_header Cache-Control;
         include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "no-store, no-cache, must-revalidate" always;
         include /etc/nginx/snippets/proxy-params.conf;
@@ -54,11 +61,24 @@ server {
     }
 
     # Portal decision submission (POST, strict rate-limit)
+    # Upstream FastAPI emits dynamic Content-Security-Policy (form-action from allowlist);
+    # do not duplicate with a static vendor-specific CSP here. Backend-down 503 still
+    # serves /503-fail-closed.html with security-headers.conf.
     location = /portal/decision {
         limit_except POST { deny all; }
         limit_req zone=swm_portal_write burst=5 nodelay;
         limit_conn swm_conn_per_ip 5;
-        include /etc/nginx/snippets/security-headers.conf;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header X-Request-ID;
+        proxy_hide_header Cache-Control;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()" always;
+        add_header X-Request-ID $request_id always;
         add_header Cache-Control "no-store, no-cache, must-revalidate" always;
         include /etc/nginx/snippets/proxy-params.conf;
         proxy_pass http://swm_backend;
@@ -69,6 +89,13 @@ server {
         limit_except POST { deny all; }
         limit_req zone=swm_portal_write burst=10 nodelay;
         limit_conn swm_conn_per_ip 10;
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header X-Request-ID;
+        proxy_hide_header Cache-Control;
         include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "no-store, no-cache, must-revalidate" always;
         include /etc/nginx/snippets/proxy-params.conf;
@@ -80,6 +107,13 @@ server {
         limit_except GET HEAD { deny all; }
         limit_req zone=swm_portal_entry burst=10 nodelay;
         limit_conn swm_conn_per_ip 10;
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header X-Request-ID;
+        proxy_hide_header Cache-Control;
         include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "no-store, no-cache, must-revalidate" always;
         include /etc/nginx/snippets/proxy-params.conf;
@@ -91,6 +125,13 @@ server {
         limit_except GET HEAD { deny all; }
         limit_req zone=swm_portal_entry burst=30 nodelay;
         limit_conn swm_conn_per_ip 20;
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header X-Request-ID;
+        proxy_hide_header Cache-Control;
         include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "public, max-age=300" always;
         include /etc/nginx/snippets/proxy-params.conf;

@@ -37,6 +37,8 @@ __all__ = [
     "ObservationThresholds",
     "SessionReconciliationRecord",
     "classify_observation_state",
+    "extract_called_station_mac",
+    "get_freeradius_attr",
     "normalize_accounting_event_type",
 ]
 
@@ -140,7 +142,7 @@ def _unwrap_freeradius_value(raw: Any) -> Any:
     return raw
 
 
-def _get_freeradius_attr(payload: Mapping[str, Any], *keys: str) -> Any:
+def get_freeradius_attr(payload: Mapping[str, Any], *keys: str) -> Any:
     """Return the first non-None unwrapped attribute value (preserving numeric 0)."""
     for key in keys:
         if key in payload:
@@ -148,6 +150,9 @@ def _get_freeradius_attr(payload: Mapping[str, Any], *keys: str) -> Any:
             if val is not None:
                 return val
     return None
+
+
+_get_freeradius_attr = get_freeradius_attr
 
 
 def _parse_freeradius_timestamp(raw: Any, fallback: datetime | None) -> datetime:
@@ -186,7 +191,7 @@ def _parse_freeradius_timestamp(raw: Any, fallback: datetime | None) -> datetime
     raise ValueError("Unsupported Event-Timestamp format.")
 
 
-def _extract_called_station_mac(raw_called: str) -> str:
+def extract_called_station_mac(raw_called: str) -> str:
     """Extract MAC portion from Called-Station-Id (handles '<mac>:<ssid>' or bare MAC)."""
     candidate = raw_called.strip()
     if not candidate:
@@ -204,6 +209,9 @@ def _extract_called_station_mac(raw_called: str) -> str:
         except ValueError:
             pass
     return normalize_mac(candidate)
+
+
+_extract_called_station_mac = extract_called_station_mac
 
 
 def normalize_accounting_event_type(value: AccountingEventType | str) -> AccountingEventType:

@@ -183,7 +183,7 @@ class PortalService:
             ap_registry=ap_registry,
             campaign_resolver=campaign_resolver,
             event_ingest=event_ingest,
-            app_secret_key=settings.app_secret_key.get_secret_value(),
+            app_secret_key=settings.effective_csrf_secret_key.get_secret_value(),
             mac_hash_pepper=settings.mac_hash_pepper.get_secret_value(),
             mac_hash_key_version=settings.mac_hash_key_version,
             default_attempt_ttl_seconds=settings.attempt_token_ttl_seconds,
@@ -872,7 +872,10 @@ class PortalService:
                 )
             )
         except Exception as exc:
-            raise FailClosedError("Failed to record grant initiation event.") from exc
+            raise FailClosedError(
+                "Failed to record grant initiation event.",
+                rollback_required=True,
+            ) from exc
 
         return PortalDecisionResult(
             attempt_id=updated_attempt.attempt_id,

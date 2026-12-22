@@ -57,6 +57,7 @@ services:
       SWM_APP_SECRET_KEY: ${SWM_APP_SECRET_KEY:-<replace-with-64-hex-random-secret>}
       SWM_CSRF_SECRET_KEY: ${SWM_CSRF_SECRET_KEY:-<replace-with-64-hex-random-secret>}
       SWM_MAC_HASH_PEPPER: ${SWM_MAC_HASH_PEPPER:-<replace-with-64-hex-hmac-key>}
+      SWM_MAC_HASH_KEY_VERSION: ${SWM_MAC_HASH_KEY_VERSION:-v1}
       SWM_PII_ENCRYPTION_KEY: ${SWM_PII_ENCRYPTION_KEY:-<replace-with-32-byte-base64-key>}
       SWM_PII_KEY_VERSION: ${SWM_PII_KEY_VERSION:-v1}
       SWM_ATTEMPT_TOKEN_TTL_SECONDS: ${SWM_ATTEMPT_TOKEN_TTL_SECONDS:-300}

@@ -29,7 +29,12 @@ from swm.adapters.errors import (
     InvalidGrantTargetError,
     MockAdapterDisallowedError,
 )
-from swm.adapters.registry import DEV_LIKE_ENVS, MOCK_VENDOR_CODE, AdapterRegistry
+from swm.adapters.registry import (
+    DEV_LIKE_ENVS,
+    MOCK_VENDOR_CODE,
+    AdapterRegistry,
+    build_default_registry,
+)
 
 __all__ = [
     "DEV_LIKE_ENVS",
@@ -58,6 +63,7 @@ __all__ = [
     "ReconciliationKeys",
     "ValidatedGrantTarget",
     "VendorAdapter",
+    "build_default_registry",
     "invoke_tier2",
     "validate_https_grant_url",
 ]

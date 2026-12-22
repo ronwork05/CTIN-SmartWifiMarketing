@@ -70,12 +70,14 @@ class SwmError(Exception):
         *,
         code: ErrorCode | None = None,
         http_status: int | None = None,
+        rollback_required: bool = False,
     ) -> None:
         self.code: ErrorCode = code or self.default_code
         self.message: str = message or self.default_message
         self.http_status: int = (
             http_status if http_status is not None else ERROR_HTTP_STATUS[self.code]
         )
+        self.rollback_required: bool = rollback_required
         super().__init__(self.message)
 
     def to_envelope(self, correlation_id: str) -> ErrorEnvelope:
