@@ -152,11 +152,21 @@ cleanup() {
 }
 trap cleanup EXIT
 
-CA_EXT="${TMP_DIR}/ca.ext"
+CA_CONF="${TMP_DIR}/ca.cnf"
 LEAF_CSR="${TMP_DIR}/portal.csr"
 LEAF_EXT="${TMP_DIR}/portal.ext"
 
-cat > "${CA_EXT}" <<'EOF'
+cat > "${CA_CONF}" <<'EOF'
+[req]
+distinguished_name = req_distinguished_name
+x509_extensions = v3_ca
+prompt = no
+
+[req_distinguished_name]
+C = VN
+O = CTIN-SWM-Lab
+CN = SWM-Lab-Root-CA
+
 [v3_ca]
 subjectKeyIdentifier = hash
 authorityKeyIdentifier = keyid:always,issuer
@@ -186,7 +196,7 @@ MSYS_NO_PATHCONV=1 openssl req -x509 -new -nodes \
     -sha256 \
     -days "${CA_DAYS}" \
     -subj "/C=VN/O=CTIN-SWM-Lab/CN=SWM-Lab-Root-CA" \
-    -extfile "${CA_EXT}" \
+    -config "${CA_CONF}" \
     -extensions v3_ca \
     -out "${CA_CRT}"
 chmod 644 "${CA_CRT}"
