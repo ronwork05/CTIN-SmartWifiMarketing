@@ -20,7 +20,7 @@
 | :--- | :--- | :--- |
 | **HPE Instant On AP22** | Model `APIN0505` / SKU `R4W02A`, Firmware `3.4.2.0`, `Eth MAC: A8:BA:25:XX:XX:XX`, `S/N: <redacted>`, IP `<ap22-mgmt-ip>`, Uplink `<core-uplink>` | Quản trị qua HPE Instant On Cloud Portal (`Tier 2 = UNSUPPORTED`) |
 | **Lab VM** | Ubuntu (Docker Engine + Compose), Bridged NIC `<lab-ip>`, `NTP Etc/UTC`, DNS nội bộ `swm-lab-dns` (`dnsmasq` tại `<lab-ip>:53`) | Đã xác minh `NTP Etc/UTC` & `dnsmasq` |
-| **2 SSID Lab** | `CTIN-Lab-DemoBasic`, `CTIN-Lab-DemoAdvanced` (`2.4/5 GHz`, `Wi-Fi Enhanced Open`, `Guest Portal = Checked`) | Tạm AP-NAT; chờ Tagged Guest VLAN `<guest-vlan-id>` (`A-LAB-01`) |
+| **2 SSID Lab** | `CTIN-Lab-DemoBasic`, `CTIN-Lab-DemoAdvanced` (`2.4/5 GHz`, `Wi-Fi Enhanced Open`, `Guest Portal = Checked`) | Dùng `AP-NAT + Restricted` cho CP1 Lab (PO duyệt `2026-12-23`; Tagged VLAN dời sang trước `Test Small Size`) |
 | **Thiết bị iOS** | `<ios-device-profile>` (ghi `model`, `iOS version`, trạng thái Private Wi-Fi Address) | Chờ cài Local Lab Root CA (`A-LAB-04`) |
 | **Thiết bị Android** | `<android-device-profile>` (ghi `model`, `Android version`, trạng thái Randomized MAC) | Chờ cài Local Lab Root CA (`A-LAB-04`) |
 | **Thiết bị Windows** | `<windows-device-profile>` (ghi `OS build`, trạng thái Random Hardware Addresses) | Chờ cài Local Lab Root CA (`A-LAB-04`) |
@@ -45,7 +45,7 @@
 3. **Dọn xung đột cổng `443` trước khi triển khai (`CP1-17`):**
    - Dừng/gỡ các container PoC cũ nếu còn chiếm cổng `443` trên `<lab-ip>` (ví dụ `ctin-nginx`, `ctin-fastapi-portal`, `ctin-postgres`) để tránh xung đột khi chạy `infra/docker-compose.yml`.
 4. **Chuẩn bị tệp biến môi trường cục bộ (`infra/.env`, không commit):**
-   - Sao chép bản `swm-lab-private/infra/.env` (đã đồng bộ đủ `46/46` biến chuẩn `SWM_*` và `TLS_CERT_PATH`/`TLS_KEY_PATH` về `portal.crt`/`portal.key` theo `infra/.env.example`; `GUEST_VLAN_ID` giữ placeholder cho đến khi chốt `A-LAB-01`) vào `infra/.env` trên Lab VM.
+   - Sao chép bản `swm-lab-private/infra/.env` (đã đồng bộ đủ `46/46` biến chuẩn `SWM_*` và `TLS_CERT_PATH`/`TLS_KEY_PATH` về `portal.crt`/`portal.key` theo `infra/.env.example`; `GUEST_VLAN_ID=ap-nat` theo quyết định PO `2026-12-23`) vào `infra/.env` trên Lab VM.
    - Phân quyền tối thiểu:
      ```bash
      chmod 600 infra/.env
@@ -109,15 +109,12 @@
 
 ---
 
-## 5. Cô lập Mạng: Tagged Guest VLAN & Firewall ACL Lớp 2 (`A-LAB-01`, `A-LAB-05` Lớp 2)
+## 5. Cô lập Mạng: Chế độ AP-NAT (CP1 Lab) & Firewall ACL Lớp 2 (`A-LAB-01` Deferred, `A-LAB-05` Lớp 2)
 
-### 5.1. Chuyển từ AP-NAT tạm sang Tagged Guest VLAN (`A-LAB-01` — bắt buộc trước Gate CP1)
-- **Hiện trạng tạm:** 2 SSID đang chạy `Specific to This Network` (AP-NAT) kết hợp `Restricted → <lab-ip>`.
-- **Cutover bắt buộc trên `<core-uplink>`:**
-  1. Khai báo trunk **Tagged Guest VLAN `<guest-vlan-id>`** xuống port AP22 (giữ nguyên VLAN quản trị/uplink tách biệt).
-  2. Cấu hình DHCP/subnet cho `<guest-vlan-id>` (cấp DNS `<lab-ip>` hoặc bản ghi `A <portal-domain> → <lab-ip>`).
-  3. Áp ACL Lớp 2 trên Switch/Firewall: chặn Guest VLAN → LAN nội bộ, `<core-uplink>`, `<ap22-mgmt-ip>`, SSH `22`, PostgreSQL `5432`, RADIUS `1812/1813`; chỉ cho phép `TCP 443` tới `<lab-ip>` và `DNS 53` tới `<lab-ip>`.
-  4. Chuyển cả 2 SSID trên Cloud Portal sang `Same as a local network` + VLAN `<guest-vlan-id>`, rồi cập nhật `GUEST_VLAN_ID` trong `swm-lab-private/infra/.env`.
+### 5.1. Quyết định sử dụng AP-NAT + Restricted cho CP1 Lab (`A-LAB-01` — PO duyệt `2026-12-23`)
+- **Phạm vi CP1 Lab (1 AP):** Không yêu cầu trunk Tagged Guest VLAN `<guest-vlan-id>`. 2 SSID Lab giữ chế độ `Specific to This Network` (AP-NAT riêng trên AP22) kết hợp `Access Control = Network Destinations` (`Restricted → <lab-ip>`).
+- **Rào chắn bắt buộc:** Khi chạy `TC-CP1-08` (`probe_guest_isolation.sh`), phải chứng minh client Guest **bị chặn 100%** tới LAN nội bộ, `<core-uplink>`, `<ap22-mgmt-ip>`, SSH `22`, PostgreSQL `5432`, RADIUS `1812/1813`; chỉ mở `TCP 443` và `DNS 53` tới `<lab-ip>`.
+- **Lộ trình `Test Small Size` / Pilot:** Đánh giá và triển khai Tagged Guest VLAN `<guest-vlan-id>` + ACL Lớp 2 trên `<core-uplink>` trước khi chuyển sang `Test Small Size` (`Planning/09` §4).
 
 ### 5.2. Quy tắc UFW Lớp 2 trên Lab VM (`<lab-ip>`)
 > Chạy tương tác bằng `sudo` trên Lab VM sau khi xác nhận giao diện quản trị SSH (NAT/mgmt) không bị chặn.
@@ -153,8 +150,8 @@ sudo ufw status numbered
 | Lab VM `NTP Etc/UTC` (`timedatectl`) | **Đã xác minh** *(hồ sơ ngoài repo)* | Đồng bộ giờ UTC trên Lab VM |
 | DNS nội bộ `dnsmasq` (`<portal-domain> → <lab-ip>`) | **Đã xác minh** *(hồ sơ ngoài repo)* | Đã kiểm thử `nslookup` và gán Primary DNS trên 2 SSID |
 | AP22 Cloud Portal Lớp 1 (External Portal, RADIUS Profile, 2 SSID, Restricted) | **Đã xác minh** *(hồ sơ ngoài repo)* | Tắt Social Networks, bật `Message-Authenticator`, không Fail-Open |
-| Đồng bộ `swm-lab-private/infra/.env` theo biến `SWM_*` & `portal.crt/.key` | **Hoàn tất** | Khớp `46/46` khóa với `infra/.env.example` (giữ `GUEST_VLAN_ID` placeholder; không đưa `.env` vào Git) |
+| Đồng bộ `swm-lab-private/infra/.env` theo biến `SWM_*` & `portal.crt/.key` | **Hoàn tất** | Khớp `46/46` khóa với `infra/.env.example` (`GUEST_VLAN_ID=ap-nat`; không đưa `.env` vào Git) |
 | Runbook `infra/runbooks/ap22-lab-setup-runbook.md` | **Hoàn tất** | 100% placeholder, vượt `check_redaction.py` (`0` cảnh báo) |
-| Chạy `gen_lab_ca.sh` + cài Local Lab Root CA trên `iOS` / `Android` / `Windows` | **Chờ thao tác vật lý** | Cài và kiểm tra tin cậy TLS trên cả 3 OS |
+| Chạy `gen_lab_ca.sh` + cài Local Lab Root CA trên `iOS` / `Android` / `Windows` | **Chờ Windows (2/3 OS đã cài)** | `iOS` Full Trust & `Android` User CA đã có ảnh trong `cer/` (ngoài repo); còn cài trên **Windows** |
 | Dừng container PoC cũ cổng `443` + áp UFW ACL Lớp 2 trên Lab VM | **Chờ thao tác vật lý** | Chặn Guest → SSH/PG/RADIUS/LAN; lưu `ufw status` vào Snapshot `S2` |
-| DHCP Reservation `<ap22-mgmt-ip>` & Switch Tagged Guest VLAN `<guest-vlan-id>` | **Chờ PO + Cố vấn Network** | Khép `A-LAB-01` & `A-LAB-05` trước Gate CP1 (`TC-CP1-08`) |
+| DHCP Reservation `<ap22-mgmt-ip>` (`A-LAB-05`) | **Chờ PO / Network** | `A-LAB-01` (Tagged VLAN) đã được PO duyệt `Deferred` sang trước `Test Small Size` (`2026-12-23`) |

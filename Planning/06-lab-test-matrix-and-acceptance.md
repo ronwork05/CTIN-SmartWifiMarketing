@@ -26,7 +26,7 @@ Mọi giá trị nhạy cảm là **placeholder**; giá trị thật lưu ngoài
 | Serial / MAC | `S/N: <redacted>`, `Eth MAC: A8:BA:25:XX:XX:XX` | Che |
 | Quản trị | HPE Instant On Cloud Portal; Guest Portal `Type: External` | Đã xác minh |
 | SSID Lab | `CTIN-Lab-DemoBasic`, `CTIN-Lab-DemoAdvanced` | Cấu hình |
-| Guest VLAN | `<guest-vlan-id>` (tagged) | `A-LAB-01` |
+| Guest VLAN | `ap-nat` (CP1 Lab: AP-NAT + `Restricted` — PO duyệt `2026-12-23`; Tagged `<guest-vlan-id>` dời sang trước `Test Small Size`) | `A-LAB-01` (`Deferred`) |
 | Switch/Firewall | ACL 2 lớp theo [02](./02-system-architecture.md) §5.1 | `A-LAB-05` |
 | NTP | `Etc/UTC`, đồng bộ | Bắt buộc |
 

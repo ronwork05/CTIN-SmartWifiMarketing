@@ -17,7 +17,7 @@
 
 | ID | Hạng mục | Giá trị thật (Điền ở bản NGOÀI repo) | Tham chiếu `.env` | Người chốt | Ngày chốt |
 | :--- | :--- | :--- | :--- | :---: | :---: |
-| **A-LAB-01** | `<guest-vlan-id>` (Tagged VLAN cho 2 SSID Lab, cô lập LAN) | `<guest-vlan-id>` (ghi kèm cổng switch trunk/access) | `GUEST_VLAN_ID` | PO + Cố vấn Network | `YYYY-MM-DD` |
+| **A-LAB-01** | `<guest-vlan-id>` (CP1 Lab dùng `ap-nat` + `Restricted`; Tagged VLAN dời sang trước `Test Small Size`) | `ap-nat` (hoặc `<guest-vlan-id>` khi lên Small Size) | `GUEST_VLAN_ID` | PO | `YYYY-MM-DD` |
 | **A-LAB-02** | `<lab-ip>` (IP tĩnh Lab VM Bridged, tách Guest VLAN) | `<lab-ip>` / subnet / gateway | `LAB_VM_IP` | PO | `YYYY-MM-DD` |
 | **A-LAB-03** | `<portal-domain>` (DNS nội bộ `A` → `<lab-ip>`) | `<portal-domain>` + máy chủ DNS phục vụ Guest | `PORTAL_DOMAIN`, `PORTAL_BASE_URL` | PO | `YYYY-MM-DD` |
 | **A-LAB-04** | TLS (`Local Lab Root CA` vs `Let's Encrypt DNS-01`) | `<local-lab-ca|letsencrypt-dns01>` + ghi chú hành vi CNA 3 OS | `TLS_MODE`, `TLS_CERT_PATH`, `TLS_KEY_PATH` | PO | `YYYY-MM-DD` |
