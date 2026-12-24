@@ -3,8 +3,8 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Mã tài liệu** | `SWM-RUNBOOK-AP22-LAB` |
-| **Trạng thái** | `Active — Placeholder Only (CP1-15 In Progress)` |
-| **Cập nhật** | `2026-12-23` |
+| **Trạng thái** | `Active — Verified (CP1-15 Done, 2026-12-24)` |
+| **Cập nhật** | `2026-12-24` |
 | **Nguồn chuẩn** | [02-system-architecture.md](../../Planning/02-system-architecture.md) §5.1 · [04-hardware-abstraction-and-adapter-spec.md](../../Planning/04-hardware-abstraction-and-adapter-spec.md) §3 · [06-lab-test-matrix-and-acceptance.md](../../Planning/06-lab-test-matrix-and-acceptance.md) §1, §5.2 · [07-snapshot-rollback-and-recovery-strategy.md](../../Planning/07-snapshot-rollback-and-recovery-strategy.md) · [09-risks-assumptions-and-open-items.md](../../Planning/09-risks-assumptions-and-open-items.md) §2 |
 
 > **Cảnh báo bảo mật & nguyên tắc Fail-Closed (`ADR-005`, `06` §5.2):**
@@ -171,11 +171,11 @@ sudo ufw status numbered
 
 | Hạng mục `CP1-15` | Trạng thái | Ghi chú / Hành động còn lại |
 | :--- | :---: | :--- |
-| Lab VM `NTP Etc/UTC` (`timedatectl`) | **Đã xác minh** *(hồ sơ ngoài repo)* | Đồng bộ giờ UTC trên Lab VM |
-| DNS nội bộ `dnsmasq` (`<portal-domain> → <lab-ip>`) | **Đã xác minh** *(hồ sơ ngoài repo)* | Đã kiểm thử `nslookup` và gán Primary DNS trên 2 SSID |
-| AP22 Cloud Portal Lớp 1 (External Portal, RADIUS Profile, 2 SSID, Restricted) | **Đã xác minh** *(hồ sơ ngoài repo)* | Tắt Social Networks, bật `Message-Authenticator`, không Fail-Open |
+| Lab VM `NTP Etc/UTC` (`timedatectl`) | **Đã xác minh** *(2026-12-24)* | Đồng bộ giờ UTC trên `VM_Lab` và các container (`Etc/UTC`) |
+| DNS nội bộ `dnsmasq` (`<portal-domain> → <lab-ip>`) | **Đã xác minh** *(2026-12-24)* | Container `swm-lab-dns` (`--interface=eth0`) bind `<lab-ip>:53`; đã kiểm thử `nslookup` nội bộ & ngoài OK |
+| AP22 Cloud Portal Lớp 1 (External Portal, RADIUS Profile, 2 SSID, Restricted) | **Đã xác minh** *(2026-12-24)* | Đã cập nhật toàn bộ về `<lab-ip>`, tải lại kiểm chứng không còn nút `Update`, lưu Pre-Test Snapshot `S1` ngoài repo |
 | Đồng bộ `swm-lab-private/infra/.env` theo biến `SWM_*` & `portal.crt/.key` | **Hoàn tất** | Khớp `46/46` khóa với `infra/.env.example` (`GUEST_VLAN_ID=ap-nat`; không đưa `.env` vào Git) |
-| Mẫu cấu hình Netplan & UFW (`infra/host-network/*.template`) + Runbook `ap22-lab-setup-runbook.md` | **Hoàn tất** | 100% placeholder, vượt `check_redaction.py` (`0` cảnh báo); sẵn sàng áp trên `VM_Lab` sau `Snapshot S3` |
-| Chạy `gen_lab_ca.sh` + cài Local Lab Root CA trên `iOS` / `Android` / `Windows` | **Chờ Windows (2/3 OS đã cài)** | `iOS` Full Trust & `Android` User CA đã có ảnh trong `cer/` (ngoài repo); còn cài trên **Windows** |
-| Áp Netplan IP tĩnh `<lab-ip>` + UFW ACL Lớp 2 trên `VM_Lab` (`Ubuntu Server 26.04.1 LTS` sạch sau `Snapshot S3`) | **Chờ thao tác vật lý trên `VM_Lab`** | Xác minh `ip -4 addr show`, `timedatectl` (`Etc/UTC`), `sudo ufw status numbered`; lưu Snapshot `S2` ngoài repo trước khi cài Docker Engine & `CP1-17` |
-| DHCP Reservation `<ap22-mgmt-ip>` (`A-LAB-05`) | **Chờ PO / Network** | `A-LAB-01` (Tagged VLAN) đã được PO duyệt `Deferred` sang trước `Test Small Size` (`2026-12-23`) |
+| Mẫu cấu hình Netplan & UFW (`infra/host-network/*.template`) + Runbook `ap22-lab-setup-runbook.md` | **Hoàn tất** | 100% placeholder, vượt `check_redaction.py` (`0` cảnh báo) |
+| Chạy `gen_lab_ca.sh` + cài Local Lab Root CA trên `iOS` / `Android` / `Windows` | **Hoàn tất (`3/3` OS)** | `2026-12-24`: CA mới cài & xác nhận trên `iOS` (Full Trust ON), `Android` (User CA), `Windows` (`LocalMachine\Root` + `CurrentUser\Root`, `curl` TLS OK); ảnh bằng chứng lưu ngoài repo |
+| Áp Netplan IP tĩnh `<lab-ip>` + UFW ACL Lớp 2 + `DOCKER-USER` trên `VM_Lab` | **Hoàn tất (`2026-12-24`)** | UFW default deny, SSH `22` chỉ từ subnet quản trị, `UDP 1812/1813` khóa `DOCKER-USER` chỉ cho `<ap22-mgmt-ip>`; đã lưu Pre-Test `S2` ngoài repo |
+| DHCP Reservation `<ap22-mgmt-ip>` (`A-LAB-05`) | **Hoàn tất (`2026-12-24`)** | Giữ nguyên `<ap22-mgmt-ip>` đã chốt; `A-LAB-01` (Tagged VLAN) vẫn `Deferred` sang trước `Test Small Size` (`2026-12-23`) |

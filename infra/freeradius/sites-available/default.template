@@ -81,11 +81,17 @@ server default {
 	}
 
 	post-auth {
+		update reply {
+			&Message-Authenticator := 0x00
+		}
 		-sql
 
 		Post-Auth-Type REJECT {
 			-sql
 			attr_filter.access_reject
+			update reply {
+				&Message-Authenticator := 0x00
+			}
 		}
 	}
 }

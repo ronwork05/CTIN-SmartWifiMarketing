@@ -141,18 +141,18 @@ Quy tắc chung: `Unknown`/timeout **không** bao giờ được diễn giải l
 | :--- | :---: | :--- |
 | `parse_entry_request` | `SUPPORTED` | Đã bắt tham số thật |
 | `validate_grant_target` | `SUPPORTED` | `https://captive-2022.aio.cloudauth.net/cgi-bin/login` |
-| `build_grant_action` = `HTML_FORM_POST` | `SUPPORTED` | Xác minh trường credential ở `TC-CP1-01..03` |
+| `build_grant_action` = `HTML_FORM_POST` | `SUPPORTED` | **Đã xác minh live (`2026-12-24`, AP22 FW `3.4.2.0`):** `cmd=authenticate`, trường `user` & `password` (đều là `<attempt_id>`) tới `https://captive-2022.aio.cloudauth.net/cgi-bin/login`; `Allowed Domains` trên Cloud Portal chỉ cần `<portal-domain>` |
 | `build_decline_action` | `SUPPORTED` | Thuần phần mềm |
 | `extract_reconciliation_keys` | `SUPPORTED` | `correlation_key`, hash MAC, `Acct-Session-Id` |
-| RADIUS Auth `UDP 1812` | `SUPPORTED` | External RADIUS; `Session-Timeout = 900 s` |
-| RADIUS Accounting `UDP 1813` | `SUPPORTED` | `Start`/`Interim-Update`/`Stop` |
+| RADIUS Auth `UDP 1812` | `SUPPORTED` | External RADIUS; `Session-Timeout = 900 s` đã xác minh live (`acctterminatecause = Session-Timeout`). **Lưu ý bắt buộc:** khi bật `Require RADIUS Message-Authenticator` trên Cloud Portal, FreeRADIUS phải gắn `&Message-Authenticator := 0x00` ở cả `post-auth` và `Post-Auth-Type REJECT` |
+| RADIUS Accounting `UDP 1813` | `SUPPORTED` | **Đã xác minh live (`2026-12-24`):** `Start` & `Stop` (`Session-Timeout`, `Idle-Timeout`) chuyển trạng thái `PENDING → ACTIVE → ENDED` (`INV-1`) |
 | `discover` | `UNSUPPORTED` | Không API |
 | `provision` | `UNSUPPORTED` | Cấu hình qua Runbook ([07](./07-snapshot-rollback-and-recovery-strategy.md)) |
 | `readback` | `UNSUPPORTED` | Xác minh thủ công có chụp bằng chứng |
 | `disconnect_session` (CoA/API) | `UNSUPPORTED` | Phiên kết thúc theo `Session-Timeout`/Stop |
 | `apply_policy` | `UNSUPPORTED` | Chính sách tĩnh theo cấu hình AP |
 | `fetch_telemetry` | `UNKNOWN` | Chỉ Accounting; kiểm chứng sau |
-| Chạy Private Network Mode / CoA | `UNKNOWN` | Xác minh bằng Cố vấn Network (`A-LAB-06`) |
+| Chạy Private Network Mode / CoA | `UNSUPPORTED` | Đã xác minh UI/Wizard Cloud Portal (`2026-12-17`/`2026-12-24`, `A-LAB-06`): không có nút Private Network Mode riêng, không hỗ trợ RADIUS CoA/RFC 5176 (`UDP 3799`) |
 
 > Hệ quả: với AP22, các thao tác Tier 2 **bị chặn ở lõi** (`AdapterNotSupportedError`); cấu hình AP22 là **thao tác vận hành thủ công có Runbook + Snapshot**, không giả lập tự động.
 

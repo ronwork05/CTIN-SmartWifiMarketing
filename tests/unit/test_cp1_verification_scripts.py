@@ -45,7 +45,11 @@ def _find_usable_bash() -> str | None:
 
 
 def _write_http_fixtures(
-    fixture_dir: Path, *, portal_status: int = 200, csp: str | None = None
+    fixture_dir: Path,
+    *,
+    portal_status: int = 200,
+    readyz_status: int | None = None,
+    csp: str | None = None,
 ) -> None:
     default_csp = (
         "default-src 'self'; script-src 'self'; style-src 'self'; "
@@ -53,11 +57,14 @@ def _write_http_fixtures(
         "frame-ancestors 'none'; object-src 'none'"
     )
     chosen_csp = default_csp if csp is None else csp
+    chosen_readyz = (
+        (503 if portal_status == 503 else 200) if readyz_status is None else readyz_status
+    )
     (fixture_dir / "healthz.http").write_text(
         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n", encoding="utf-8"
     )
     (fixture_dir / "readyz.http").write_text(
-        f"HTTP/1.1 {portal_status} Status\r\nContent-Type: application/json\r\n\r\n",
+        f"HTTP/1.1 {chosen_readyz} Status\r\nContent-Type: application/json\r\n\r\n",
         encoding="utf-8",
     )
     headers = [

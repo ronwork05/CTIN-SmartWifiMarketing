@@ -3,8 +3,8 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Mã tài liệu** | `SWM-RUNBOOK-LAB-DEPLOY` |
-| **Trạng thái** | `Draft — Chờ triển khai live trên VM_Lab & xác minh HTML_FORM_POST trên AP22 thật` |
-| **Cập nhật** | `2026-12-23` |
+| **Trạng thái** | `Active — Verified (CP1-17 Done, 2026-12-24)` |
+| **Cập nhật** | `2026-12-24` |
 | **Nguồn chuẩn** | [03-system-design-document.md](../../Planning/03-system-design-document.md) §2.3 · [04-hardware-abstraction-and-adapter-spec.md](../../Planning/04-hardware-abstraction-and-adapter-spec.md) §3.3 · [07-snapshot-rollback-and-recovery-strategy.md](../../Planning/07-snapshot-rollback-and-recovery-strategy.md) §2 · [docker-compose.yml](../docker-compose.yml) |
 
 > **Quy tắc bảo mật:** Chỉ dùng placeholder (`<lab-ip>`, `<ap22-mgmt-ip>`, `<portal-domain>`). Tuyệt đối không ghi nội dung `.env`, shared secret RADIUS, private key, IP/MAC/VLAN thật vào Git.
@@ -38,8 +38,12 @@ docker compose -f infra/docker-compose.yml up -d --build
 docker compose -f infra/docker-compose.yml ps
 
 # 4. Chạy Alembic migration m001_cp1_foundation + seed CP1 giả lập
-docker compose -f infra/docker-compose.yml exec -T backend alembic upgrade head
-docker compose -f infra/docker-compose.yml exec -T backend alembic current
+# (Lưu ý: backend/Dockerfile không đóng gói thư mục alembic/, vì vậy chạy qua
+#  image swm-lab-backend có mount ./backend vào /workspace/backend:ro)
+docker run --rm --network swm-lab_swm_internal \
+    -v "$(pwd)/backend:/workspace/backend:ro" -w /workspace/backend \
+    -e TZ=Etc/UTC -e SWM_DATABASE_URL="${SWM_DATABASE_URL}" -e ALEMBIC_DATABASE_URL="${SWM_DATABASE_URL}" \
+    swm-lab-backend sh -c 'alembic -c alembic.ini upgrade head && alembic -c alembic.ini current'
 
 # 5. Xác minh 10 bảng CP1 và dữ liệu seed (kỳ vọng: 1 tenant, 1 location, 1 AP22, 1 default campaign, 1 revision)
 docker compose -f infra/docker-compose.yml exec -T postgres \
@@ -80,11 +84,11 @@ bash infra/scripts/verify_portal_url.sh \
 
 > **Bắt buộc hoàn tất khi có AP22 thật tại CTIN trước khi chạy Nhóm 7.**
 
-- [ ] Ghi lại chính xác danh sách **8 tham số redirect** từ AP22 (`cmd`, `mac`, `network`, `ip`, `apmac`, `site`, `post`, `url`) — che MAC/IP/site trước khi ghi tài liệu.
-- [ ] Xác minh host `post` thực tế có khớp `captive-2022.aio.cloudauth.net` và path `/cgi-bin/login` hay không.
-- [ ] Kiểm tra xem **Allowed Domains** trên HPE Cloud Portal có cần bổ sung `captive-2022.aio.cloudauth.net` cho bước `HTML_FORM_POST` pre-auth hay không.
-- [ ] Ghi nhận tên trường form thực tế & định dạng credential một lần (giả định hiện tại trong `hpe_instant_on.py`: `cmd=authenticate`, `user=<attempt_ref>`, `password=<attempt_ref>`).
-- [ ] Kiểm tra gói RADIUS `Access-Request` (`UDP 1812`) nhận từ Cloud Auth / AP22: `User-Name`, `NAS-IP-Address`, `Called-Station-Id`, `Message-Authenticator`, phản hồi `Access-Accept` kèm `Session-Timeout = 900`, và `Accounting Start/Interim-Update/Stop` (`UDP 1813`).
+- [x] Ghi lại chính xác danh sách **8 tham số redirect** từ AP22 (`cmd`, `mac`, `network`, `ip`, `apmac`, `site`, `post`, `url`) — đã xác minh khớp 100% `HpeInstantOnAdapter.parse_entry_request()` (che MAC/IP/site trước khi ghi tài liệu).
+- [x] Xác minh host `post` thực tế khớp `captive-2022.aio.cloudauth.net` và path `/cgi-bin/login`.
+- [x] Kiểm tra **Allowed Domains** trên HPE Cloud Portal: chỉ cần `<portal-domain>`, bước `HTML_FORM_POST` tới `captive-2022.aio.cloudauth.net` hoạt động bình thường trên AP22 Firmware `3.4.2.0`.
+- [x] Xác minh tên trường form & định dạng credential một lần (`cmd=authenticate`, `user=<attempt_id>`, `password=<attempt_id>`) — AP22 đã gửi `Access-Request` khớp DB và FreeRADIUS trả `Login OK`.
+- [x] Xác minh gói RADIUS `Access-Request`/`Access-Accept` (`UDP 1812`) & `Accounting Start` (`UDP 1813`): **phát hiện thực nghiệm bắt buộc phải đính kèm `&Message-Authenticator := 0x00` trong `post-auth` và `Post-Auth-Type REJECT`** (`infra/freeradius/sites-available/default.template`) khi bật `Require RADIUS Message-Authenticator` trên Cloud Portal. Đã vá, rebuild và kiểm chứng `PENDING -> ACTIVE (FRESH)`.
 - **Quy tắc xử lý nếu khác giả định:** Cập nhật ngay `backend/src/swm/adapters/hpe_instant_on.py`, chạy lại toàn bộ `CP1-16` (`pytest`, `ruff`, `mypy`, `check_zero_vendor_branching.py = 0`) và `docker compose up -d --build backend` **trước khi** chuyển sang Nhóm 7.
 
 ---
@@ -100,8 +104,8 @@ Thực hiện đủ mẫu tại [snapshot-s1-s4-templates.md](./snapshot-s1-s4-t
 
 ---
 
-## 6. Trạng thái Hiện tại
-- [x] Soạn nháp runbook triển khai & vận hành `VM_Lab` (placeholder 100%).
-- [ ] Dựng `infra/docker-compose.yml` live trên `VM_Lab` (chờ kết nối SSH/thao tác trên `VM_Lab`).
-- [ ] Xác minh thực nghiệm `HTML_FORM_POST` trên AP22 thật tại CTIN.
-- [ ] Chụp & kiểm chứng Pre-Test Snapshot `S1..S4`.
+## 6. Trạng thái Thực thi Hiện tại
+- [x] Soạn runbook triển khai & vận hành `VM_Lab` (placeholder 100%).
+- [x] Dựng `swm-lab-dns` (`dnsmasq`) và `infra/docker-compose.yml` live trên `VM_Lab` (4/4 dịch vụ `healthy`, `m001_cp1_foundation`, `freeradius -XC` OK, `verify_portal_url.sh` 9/9 pass, `Etc/UTC`).
+- [x] Chụp & kiểm chứng Pre-Test Snapshot `S1..S4` ngoài repo kèm `SHA-256` và `pg_restore=Y`.
+- [x] Xác minh thực nghiệm `HTML_FORM_POST` (`A-LAB-06`) & `Message-Authenticator` trên AP22 thật (`CP1-17` & `CP1-19` **PASS**, `2026-12-24`).

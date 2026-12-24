@@ -74,9 +74,9 @@ from swm.main import create_app
 from swm.modules.aaa import (
     AccountingIngest,
     InMemoryAaaRepository,
-    NetworkSessionRecord as AaaNetworkSessionRecord,
     SessionReconciliationRecord,
 )
+from swm.modules.aaa import NetworkSessionRecord as AaaNetworkSessionRecord
 from swm.modules.analytics import EventIngest, InMemoryAnalyticsEventRepository
 from swm.modules.cms import CampaignCandidateRecord, CampaignResolver
 from swm.modules.delivery import InMemoryDeliveryRepository, PortalService
@@ -98,9 +98,7 @@ _TEST_AAA_TOKEN = "test-internal-aaa-token-at-least-32-bytes-long"
 _SYNTHETIC_CLIENT_MAC = "02:11:22:33:44:55"
 _SYNTHETIC_AP_MAC = "02:AA:BB:CC:DD:EE"
 _SYNTHETIC_CLIENT_IP = "198.51.100.42"
-_HIDDEN_INPUT_RE = re.compile(
-    r'<input[^>]*type="hidden"[^>]*name="([^"]+)"[^>]*value="([^"]*)"'
-)
+_HIDDEN_INPUT_RE = re.compile(r'<input[^>]*type="hidden"[^>]*name="([^"]+)"[^>]*value="([^"]*)"')
 
 
 class _MutableClock:
@@ -418,7 +416,7 @@ def test_tc_cp1_04_decline_flow_fail_closed() -> None:
     assert decline_json.json()["status"] == PortalAttemptStatus.DECLINED.value
     assert decline_json.json()["decision"] == "DECLINE"
 
-    assert len(h["delivery_repo"]._sessions) == 0
+    assert len(h["delivery_repo"].list_sessions()) == 0
     declined_events = [
         ev
         for ev in h["analytics_repo"]._events.values()
@@ -491,7 +489,7 @@ def test_tc_cp1_05_expired_token_returns_403_fail_closed() -> None:
     assert status_res.status_code == 200
     assert status_res.json()["attempt_status"] == PortalAttemptStatus.EXPIRED.value
     assert status_res.json()["connected"] is False
-    assert len(h["delivery_repo"]._sessions) == 0
+    assert len(h["delivery_repo"].list_sessions()) == 0
 
 
 def test_tc_cp1_06_replay_token_atomic_rowcount_zero_fail_closed() -> None:
@@ -543,7 +541,7 @@ def test_tc_cp1_06_replay_token_atomic_rowcount_zero_fail_closed() -> None:
     )
     assert replay_res.status_code == 403
     assert replay_res.json()["error"]["code"] == "TOKEN_EXPIRED"
-    assert len(h["delivery_repo"]._sessions) == 1
+    assert len(h["delivery_repo"].list_sessions()) == 1
 
 
 @pytest.mark.parametrize(
@@ -565,7 +563,7 @@ def test_open_redirect_and_untrusted_grant_host_blocked_403(bad_post: str) -> No
     )
     assert res.status_code == 403
     assert res.json()["error"]["code"] == "FORBIDDEN"
-    assert len(h["delivery_repo"]._sessions) == 0
+    assert len(h["delivery_repo"].list_sessions()) == 0
 
 
 def test_client_spoofed_tenant_id_is_ignored_in_favor_of_server_binding() -> None:
@@ -631,7 +629,7 @@ def test_db_and_adapter_failures_return_503_fail_closed(adapter_error: Exception
     assert dec_err.status_code == 503
     assert dec_err.json()["error"]["code"] == "FAIL_CLOSED"
     assert "simulated database outage" not in dec_err.text.lower()
-    assert len(failing_repo._sessions) == 0
+    assert len(failing_repo.list_sessions()) == 0
 
     # 4. Adapter integration/unreachable error returns 503 with zero active sessions
     failing_adapter = _FailingGrantAdapter(
@@ -656,7 +654,7 @@ def test_db_and_adapter_failures_return_503_fail_closed(adapter_error: Exception
         headers={"Accept": "application/json"},
     )
     assert adp_res.status_code == 503
-    assert len(h_adp_err["delivery_repo"]._sessions) == 0
+    assert len(h_adp_err["delivery_repo"].list_sessions()) == 0
 
 
 def test_inv1_control_data_separation_via_internal_aaa() -> None:
@@ -724,16 +722,21 @@ def test_inv1_control_data_separation_via_internal_aaa() -> None:
     assert start_res.json()["session_observation_state"] == SessionObservationState.FRESH.value
 
     # Mirror session transition in delivery repo so status endpoint reflects authoritative state
-    updated = h["aaa_repo"]._sessions[session_id].session
-    h["delivery_repo"]._sessions[session_id] = h["delivery_repo"]._sessions[
-        session_id
-    ].model_copy(
-        update={
-            "lifecycle_state": updated.lifecycle_state,
-            "observation_state": updated.observation_state,
-            "started_at": updated.started_at,
-            "last_observed_at": updated.last_observed_at,
-        }
+    updated = h["aaa_repo"].get_session(SEED_TENANT_ID, session_id)
+    assert updated is not None
+    delivery_session = next(
+        s for s in h["delivery_repo"].list_sessions() if s.session_id == session_id
+    )
+    h["delivery_repo"].update_session_for_test(
+        attempt_id,
+        delivery_session.model_copy(
+            update={
+                "lifecycle_state": updated.lifecycle_state,
+                "observation_state": updated.observation_state,
+                "started_at": updated.started_at,
+                "last_observed_at": updated.last_observed_at,
+            }
+        ),
     )
     active_status = client.get(
         f"/portal/status/{attempt_id}",
@@ -757,15 +760,20 @@ def test_inv1_control_data_separation_via_internal_aaa() -> None:
     assert stop_res.status_code == 200
     assert stop_res.json()["session_lifecycle_state"] == SessionLifecycleState.ENDED.value
 
-    ended = h["aaa_repo"]._sessions[session_id].session
-    h["delivery_repo"]._sessions[session_id] = h["delivery_repo"]._sessions[
-        session_id
-    ].model_copy(
-        update={
-            "lifecycle_state": ended.lifecycle_state,
-            "ended_at": ended.ended_at,
-            "last_observed_at": ended.last_observed_at,
-        }
+    ended = h["aaa_repo"].get_session(SEED_TENANT_ID, session_id)
+    assert ended is not None
+    delivery_session_end = next(
+        s for s in h["delivery_repo"].list_sessions() if s.session_id == session_id
+    )
+    h["delivery_repo"].update_session_for_test(
+        attempt_id,
+        delivery_session_end.model_copy(
+            update={
+                "lifecycle_state": ended.lifecycle_state,
+                "ended_at": ended.ended_at,
+                "last_observed_at": ended.last_observed_at,
+            }
+        ),
     )
     ended_status = client.get(
         f"/portal/status/{attempt_id}",
@@ -816,6 +824,11 @@ def test_live_pg16_portal_flow_fail_closed_and_inv1() -> None:
                     command.upgrade(cfg, "head")
 
                 await conn.run_sync(_upgrade)
+                test_ap_mac_hash = hash_mac(_SYNTHETIC_AP_MAC, _TEST_MAC_PEPPER, key_version="v1")
+                await conn.execute(
+                    text("UPDATE access_points SET ap_mac_hash = :mac_hash WHERE ap_id = :ap_id"),
+                    {"mac_hash": test_ap_mac_hash, "ap_id": SEED_AP22_ID},
+                )
         finally:
             await engine.dispose()
 

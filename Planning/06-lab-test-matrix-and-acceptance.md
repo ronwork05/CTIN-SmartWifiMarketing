@@ -27,7 +27,7 @@ Mọi giá trị nhạy cảm là **placeholder**; giá trị thật lưu ngoài
 | Quản trị | HPE Instant On Cloud Portal; Guest Portal `Type: External` | Đã xác minh |
 | SSID Lab | `CTIN-Lab-DemoBasic`, `CTIN-Lab-DemoAdvanced` | Cấu hình |
 | Guest VLAN | `ap-nat` (CP1 Lab: AP-NAT + `Restricted` — PO duyệt `2026-12-23`; Tagged `<guest-vlan-id>` dời sang trước `Test Small Size`) | `A-LAB-01` (`Deferred`) |
-| Switch/Firewall | ACL 2 lớp theo [02](./02-system-architecture.md) §5.1 | `A-LAB-05` |
+| Switch/Firewall | ACL 2 lớp theo [02](./02-system-architecture.md) §5.1 | Đã xác minh (`A-LAB-05` `Closed`, `TC-CP1-08` `18/18` PASS) |
 | NTP | `Etc/UTC`, đồng bộ | Bắt buộc |
 
 ### 1.2. Máy chủ Lab (VM) & Thiết bị đầu cuối
@@ -126,11 +126,13 @@ Mọi giá trị nhạy cảm là **placeholder**; giá trị thật lưu ngoài
 
 | Hạng mục DoD | Test liên quan | Kết quả | PO ký |
 | :--- | :--- | :---: | :---: |
-| Adapter sạch, `0` vendor branching, Tier 2 `UNSUPPORTED` trung thực | `TC-CP1-10`, `-11` | ☐ | ☐ |
-| `3/3` OS trên AP22 thật | `TC-CP1-01..03` | ☐ | ☐ |
-| Fail-Closed + cô lập Guest VLAN | `TC-CP1-04..06`, `-08`, `-09` | ☐ | ☐ |
-| RADIUS Auth/Acct; Control/Data separation | `TC-CP1-07` | ☐ | ☐ |
-| Log `UTC ±5s` + Snapshot Rollback | `TC-CP1-12` | ☐ | ☐ |
+| Adapter sạch, `0` vendor branching, Tier 2 `UNSUPPORTED` trung thực | `TC-CP1-10`, `-11` | ☑ PASS | ☑ `2026-12-24` |
+| `3/3` OS trên AP22 thật | `TC-CP1-01..03` | ☑ PASS | ☑ `2026-12-24` |
+| Fail-Closed + cô lập Guest VLAN | `TC-CP1-04..06`, `-08`, `-09` | ☑ PASS | ☑ `2026-12-24` |
+| RADIUS Auth/Acct; Control/Data separation | `TC-CP1-07` | ☑ PASS | ☑ `2026-12-24` |
+| Log `UTC ±5s` + Snapshot Rollback | `TC-CP1-12` | ☑ PASS | ☑ `2026-12-24` |
+
+> **Xác nhận PO Sign-off CP1:** PO đã rà soát và ký duyệt nghiệm thu CP1 ngày `2026-12-24` (chi tiết tại [cp1-acceptance-packet.md](./cp1-acceptance-packet.md); đã nâng Pre-Sign-off `S1..S4` lên `Golden = Y`; chưa gắn tag CP1).
 
 ### 6.2. CP2
 
