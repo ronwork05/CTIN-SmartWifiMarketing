@@ -1,0 +1,151 @@
+# CTIN Smart WiFi Marketing (SWM) — Lab & Small Size Stack (CP1-06)
+# Usage:
+#   cp infra/.env.example infra/.env   # populate real values outside Git
+#   docker compose -f infra/docker-compose.yml up -d --build
+# All secrets/IPs/domains come from infra/.env or environment variables.
+# Default fallbacks below use placeholders so `docker compose config` validates cleanly;
+# runtime startup in backend & freeradius rejects unresolved placeholders (Fail-Closed).
+
+name: swm-lab
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      PGTZ: ${TZ:-Etc/UTC}
+      POSTGRES_DB: ${POSTGRES_DB:-swm_lab}
+      POSTGRES_USER: ${POSTGRES_USER:-<pg-user>}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-<replace-with-strong-pg-password>}
+      RADIUS_DB_USER: ${RADIUS_DB_USER:-<radius-pg-user>}
+      RADIUS_DB_PASSWORD: ${RADIUS_DB_PASSWORD:-<replace-with-strong-radius-db-password>}
+    command:
+      - postgres
+      - -c
+      - timezone=Etc/UTC
+      - -c
+      - log_timezone=Etc/UTC
+    volumes:
+      - swm_pgdata:/var/lib/postgresql/data
+      - ./freeradius/sql/001_freeradius_tables.sql:/docker-entrypoint-initdb.d/01-freeradius-tables.sql:ro
+      - ./freeradius/sql/002_freeradius_role.sh:/docker-entrypoint-initdb.d/02-freeradius-role.sh:ro
+    networks:
+      - swm_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      SWM_ENV: ${SWM_ENV:-lab}
+      SWM_SERVICE_NAME: ${SWM_SERVICE_NAME:-swm-backend}
+      SWM_LOG_LEVEL: ${SWM_LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      SWM_ALLOW_MOCK_ADAPTER: ${SWM_ALLOW_MOCK_ADAPTER:-false}
+      PORTAL_BASE_URL: ${PORTAL_BASE_URL:-https://<portal-domain>}
+      SWM_DATABASE_URL: ${SWM_DATABASE_URL:-postgresql+asyncpg://<pg-user>:<replace-with-strong-pg-password>@postgres:5432/swm_lab}
+      ALEMBIC_DATABASE_URL: ${ALEMBIC_DATABASE_URL:-postgresql+psycopg://<pg-user>:<replace-with-strong-pg-password>@postgres:5432/swm_lab}
+      SWM_APP_SECRET_KEY: ${SWM_APP_SECRET_KEY:-<replace-with-64-hex-random-secret>}
+      SWM_CSRF_SECRET_KEY: ${SWM_CSRF_SECRET_KEY:-<replace-with-64-hex-random-secret>}
+      SWM_MAC_HASH_PEPPER: ${SWM_MAC_HASH_PEPPER:-<replace-with-64-hex-hmac-key>}
+      SWM_MAC_HASH_KEY_VERSION: ${SWM_MAC_HASH_KEY_VERSION:-v1}
+      SWM_PII_ENCRYPTION_KEY: ${SWM_PII_ENCRYPTION_KEY:-<replace-with-32-byte-base64-key>}
+      SWM_PII_KEY_VERSION: ${SWM_PII_KEY_VERSION:-v1}
+      SWM_ATTEMPT_TOKEN_TTL_SECONDS: ${SWM_ATTEMPT_TOKEN_TTL_SECONDS:-300}
+      SWM_GRANT_WINDOW_SECONDS: ${SWM_GRANT_WINDOW_SECONDS:-120}
+      SWM_SESSION_TIMEOUT_SECONDS: ${SWM_SESSION_TIMEOUT_SECONDS:-900}
+      SWM_PORTAL_RATE_LIMIT_PER_MIN: ${SWM_PORTAL_RATE_LIMIT_PER_MIN:-30}
+      DEFAULT_TENANT_CODE: ${DEFAULT_TENANT_CODE:-ctin-lab-tenant}
+      DEFAULT_LOCATION_CODE: ${DEFAULT_LOCATION_CODE:-ctin-lab-site-01}
+      AP22_VENDOR_CODE: ${AP22_VENDOR_CODE:-hpe_instant_on}
+      AP22_ALLOWED_GRANT_HOSTS: ${AP22_ALLOWED_GRANT_HOSTS:-captive-2022.aio.cloudauth.net}
+      AP22_DEFAULT_REDIRECT_URL: ${AP22_DEFAULT_REDIRECT_URL:-https://example.com/demo-landing}
+      INTERNAL_AAA_SHARED_TOKEN: ${INTERNAL_AAA_SHARED_TOKEN:-<replace-with-internal-docker-token>}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - swm_internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      PORTAL_DOMAIN: ${PORTAL_DOMAIN:-<portal-domain>}
+      NGINX_ENVSUBST_FILTER: "^PORTAL_DOMAIN$$"
+    ports:
+      - "${NGINX_BIND_ADDRESS:-0.0.0.0}:443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./nginx/snippets:/etc/nginx/snippets:ro
+      - ./nginx/html:/etc/nginx/html:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    depends_on:
+      backend:
+        condition: service_started
+    networks:
+      - swm_internal
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /var/run/nginx.pid && kill -0 \"$$(cat /var/run/nginx.pid)\" && nc -z 127.0.0.1 443"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  freeradius:
+    build:
+      context: ./freeradius
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-swm_lab}
+      RADIUS_DB_USER: ${RADIUS_DB_USER:-<radius-pg-user>}
+      RADIUS_DB_PASSWORD: ${RADIUS_DB_PASSWORD:-<replace-with-strong-radius-db-password>}
+      RADIUS_CLIENT_IP: ${RADIUS_CLIENT_IP:-<ap22-mgmt-ip>}
+      RADIUS_SHARED_SECRET: ${RADIUS_SHARED_SECRET:-<replace-with-strong-radius-shared-secret>}
+      RADIUS_REQUIRE_MESSAGE_AUTHENTICATOR: ${RADIUS_REQUIRE_MESSAGE_AUTHENTICATOR:-yes}
+      RADIUS_SESSION_TIMEOUT_SECONDS: ${RADIUS_SESSION_TIMEOUT_SECONDS:-900}
+      SWM_GRANT_WINDOW_SECONDS: ${SWM_GRANT_WINDOW_SECONDS:-120}
+      SWM_INTERNAL_AAA_URL: ${SWM_INTERNAL_AAA_URL:-http://backend:8000}
+      INTERNAL_AAA_SHARED_TOKEN: ${INTERNAL_AAA_SHARED_TOKEN:-<replace-with-internal-docker-token>}
+    ports:
+      - "${RADIUS_BIND_ADDRESS:-0.0.0.0}:${RADIUS_AUTH_PORT:-1812}:1812/udp"
+      - "${RADIUS_BIND_ADDRESS:-0.0.0.0}:${RADIUS_ACCT_PORT:-1813}:1813/udp"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - swm_internal
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/healthcheck.sh"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  swm_pgdata:
+
+networks:
+  swm_internal:
+    driver: bridge

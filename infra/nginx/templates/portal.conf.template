@@ -1,0 +1,165 @@
+# Edge Captive Entry Nginx Server Template (CP1)
+# Placeholders (resolved outside repo via .env on Lab VM; never commit real values):
+# - ${PORTAL_DOMAIN} -> <portal-domain> (internal Lab DNS A record -> <lab-ip>)
+# - Host port binding in Docker Compose / UFW: TCP 443 on <lab-ip> only (no HTTP/80 bypass)
+
+upstream swm_backend {
+    server backend:8000 max_fails=2 fail_timeout=10s;
+    keepalive 16;
+}
+
+# Reject unknown Host / SNI connections at TLS handshake (Zero-Trust)
+server {
+    listen 443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${PORTAL_DOMAIN};
+
+    ssl_certificate /etc/nginx/certs/portal.crt;
+    ssl_certificate_key /etc/nginx/certs/portal.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
+    ssl_prefer_server_ciphers off;
+    ssl_session_tickets off;
+    ssl_session_cache shared:SWM_SSL:10m;
+    ssl_session_timeout 10m;
+
+    include /etc/nginx/snippets/security-headers.conf;
+
+    # Fail-Closed 503 when backend upstream is unavailable or errors (INV-2, TC-CP1-09)
+    proxy_intercept_errors on;
+    error_page 500 502 503 504 =503 /503-fail-closed.html;
+
+    location = /503-fail-closed.html {
+        internal;
+        root /etc/nginx/html;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+    }
+
+    # Portal entry from AP redirect (GET/HEAD)
+    location = /portal {
+        limit_except GET HEAD { deny all; }
+        limit_req zone=swm_portal_entry burst=20 nodelay;
+        limit_conn swm_conn_per_ip 15;
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header X-Request-ID;
+        proxy_hide_header Cache-Control;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        include /etc/nginx/snippets/proxy-params.conf;
+        proxy_pass http://swm_backend;
+    }
+
+    # Portal decision submission (POST, strict rate-limit)
+    # Upstream FastAPI emits dynamic Content-Security-Policy (form-action from allowlist);
+    # do not duplicate with a static vendor-specific CSP here. Backend-down 503 still
+    # serves /503-fail-closed.html with security-headers.conf.
+    location = /portal/decision {
+        limit_except POST { deny all; }
+        limit_req zone=swm_portal_write burst=5 nodelay;
+        limit_conn swm_conn_per_ip 5;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header X-Request-ID;
+        proxy_hide_header Cache-Control;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()" always;
+        add_header X-Request-ID $request_id always;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        include /etc/nginx/snippets/proxy-params.conf;
+        proxy_pass http://swm_backend;
+    }
+
+    # Client analytics event beacon (POST, non-PII)
+    location = /portal/event {
+        limit_except POST { deny all; }
+        limit_req zone=swm_portal_write burst=10 nodelay;
+        limit_conn swm_conn_per_ip 10;
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header X-Request-ID;
+        proxy_hide_header Cache-Control;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        include /etc/nginx/snippets/proxy-params.conf;
+        proxy_pass http://swm_backend;
+    }
+
+    # Attempt connection status check (GET/HEAD)
+    location ~ ^/portal/status/[A-Za-z0-9_-]+$ {
+        limit_except GET HEAD { deny all; }
+        limit_req zone=swm_portal_entry burst=10 nodelay;
+        limit_conn swm_conn_per_ip 10;
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header X-Request-ID;
+        proxy_hide_header Cache-Control;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        include /etc/nginx/snippets/proxy-params.conf;
+        proxy_pass http://swm_backend;
+    }
+
+    # Static Portal CSS/assets (<= 150 KB budget, cacheable)
+    location /static/portal/ {
+        limit_except GET HEAD { deny all; }
+        limit_req zone=swm_portal_entry burst=30 nodelay;
+        limit_conn swm_conn_per_ip 20;
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header X-Request-ID;
+        proxy_hide_header Cache-Control;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "public, max-age=300" always;
+        include /etc/nginx/snippets/proxy-params.conf;
+        proxy_pass http://swm_backend;
+    }
+
+    # Health probes (no access log spam)
+    location = /healthz {
+        limit_except GET HEAD { deny all; }
+        access_log off;
+        include /etc/nginx/snippets/proxy-params.conf;
+        proxy_pass http://swm_backend;
+    }
+
+    location = /readyz {
+        limit_except GET HEAD { deny all; }
+        access_log off;
+        include /etc/nginx/snippets/proxy-params.conf;
+        proxy_pass http://swm_backend;
+    }
+
+    # Block internal AAA/service routes from Edge exposure
+    location ^~ /internal/ {
+        return 403;
+    }
+
+    # Default deny all other paths
+    location / {
+        return 404;
+    }
+}

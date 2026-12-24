@@ -110,7 +110,7 @@ flowchart LR
 
 | Mốc | Mục tiêu | Phạm vi chính | Quyết định | Tài liệu chi tiết |
 | :--- | :--- | :--- | :---: | :--- |
-| **CP1** | Hardware-First & Multi-Vendor Foundation | Khung `VendorAdapter` Tier 1; E2E thật trên AP22; Guest VLAN; RADIUS; Snapshot Rollback | `B1`, `A2` | [04](./04-hardware-abstraction-and-adapter-spec.md), [06](./06-lab-test-matrix-and-acceptance.md), [07](./07-snapshot-rollback-and-recovery-strategy.md) |
+| **CP1** *(Done & PO Signed-off `2026-12-24`)* | Hardware-First & Multi-Vendor Foundation | Khung `VendorAdapter` Tier 1; E2E thật trên AP22; Guest VLAN; RADIUS; Snapshot Rollback | `B1`, `A2` | [04](./04-hardware-abstraction-and-adapter-spec.md), [06](./06-lab-test-matrix-and-acceptance.md), [07](./07-snapshot-rollback-and-recovery-strategy.md) |
 | **CP2** | Core Software & Extensible Portal | `SWM-DemoBasic`, `SWM-DemoAdvanced`; Dual-Track 2a → 2b | `B2` | [03](./03-system-design-document.md) |
 | **CP3 (Lab)** | Connect Marketing — Quản trị & Phân tích | 5 hạng mục live (`#1–#5`) + 3 schema/API-ready (`#6–#8`) | `B3` | [03](./03-system-design-document.md), [05](./05-data-and-analytics-model.md) |
 | **CP-ADV** | Nâng cấp dài hạn | AI Smart Targeting, No-Code Builder, Multi-Vendor NMS Tier 2, HA/DR | — | [08](./08-architecture-decision-records.md) |

@@ -21,6 +21,7 @@ Mọi quyết định sản phẩm, kiến trúc, mô hình dữ liệu và tiê
 | [07-snapshot-rollback-and-recovery-strategy.md](./Planning/07-snapshot-rollback-and-recovery-strategy.md) | Chiến lược Snapshot `S1..S4`, Rollback `< 15 phút`, xử lý sự cố Fail-Closed |
 | [08-architecture-decision-records.md](./Planning/08-architecture-decision-records.md) | Nhật ký quyết định kiến trúc `ADR-001..ADR-012` |
 | [09-risks-assumptions-and-open-items.md](./Planning/09-risks-assumptions-and-open-items.md) | Sổ rủi ro `R-01..10`, giả định Lab `A-LAB-01..06`, `TBD-01..07`, checklist sang Small Size |
+| [checkpoint-1-execution-plan.md](./Planning/checkpoint-1-execution-plan.md) | Kế hoạch triển khai thực thi Checkpoint 1 theo 9 nhóm (27 task), tracking & cổng duyệt PO |
 
 > **Lưu ý:** Kho [Planning/docs/](./Planning/docs/) chỉ lưu tài liệu tham khảo lịch sử ở trạng thái *chỉ đọc*, **không** phải baseline thiết kế.
 
@@ -28,7 +29,7 @@ Mọi quyết định sản phẩm, kiến trúc, mô hình dữ liệu và tiê
 
 ## 2. Kiến trúc mục tiêu & Lộ trình
 
-- **Kiến trúc phần mềm (`ADR-011`, `ADR-012`, SDD §1.1–1.2):** **Modular Monolith** gồm `swm/backend/` (`Python 3.12+`, `FastAPI`, `Pydantic v2`, `SQLAlchemy 2.0 async`, `Alembic`, Portal SSR `Jinja2 + HTMX`), `admin-ui/` (`TypeScript`, `Next.js`, `Tailwind CSS`), `infra/` (`Docker Compose`, `Nginx`, `FreeRADIUS 3.x`, scripts), `tests/` và `Planning/`.
+- **Kiến trúc phần mềm (`ADR-011`, `ADR-012`, SDD §1.1–1.2):** **Modular Monolith** gồm `backend/` (`Python 3.12+`, `FastAPI`, `Pydantic v2`, `SQLAlchemy 2.0 async`, `Alembic`, Portal SSR `Jinja2 + HTMX`), `admin-ui/` (`TypeScript`, `Next.js`, `Tailwind CSS`), `infra/` (`Docker Compose`, `Nginx`, `FreeRADIUS 3.x`, scripts), `tests/` và `Planning/`.
 - **Mô hình dữ liệu & Phạm vi (`ADR-006`, `ADR-010`):** Thống nhất **18 bảng Canonical Domain Model** (kích hoạt dần qua Alembic `m001..m003`); tập trung **WiFi Marketing Core** (Captive Portal Fail-Closed, Ad Delivery, Lead & Consent Capture, Analytics & KPI, e-Voucher cơ bản) kết hợp **Integration Hooks** (`source_channel`, Webhook, Export).
 - **Lộ trình triển khai:**
   1. **CP1 (Hardware-First):** `VendorAdapter` Tier 1 + Capability Matrix, E2E thật trên `HPE Instant On AP22` (`3/3` OS `iOS`/`Android`/`Windows`), RADIUS Auth/Accounting (`UDP 1812/1813`), Fail-Closed, cô lập Guest VLAN, đối soát `UTC ±5s` & Snapshot Rollback.

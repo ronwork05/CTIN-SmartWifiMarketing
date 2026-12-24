@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% set _raw_target_url = '' %}
+{% if target is defined and target is not none and target.url is defined and target.url %}
+  {% set _raw_target_url = target.url | string | trim %}
+{% elif grant_action is defined and grant_action is not none and grant_action.target is defined and grant_action.target is not none and grant_action.target.url is defined and grant_action.target.url %}
+  {% set _raw_target_url = grant_action.target.url | string | trim %}
+{% elif grant_url is defined and grant_url %}
+  {% set _raw_target_url = grant_url | string | trim %}
+{% endif %}
+{% set _is_valid_https_target = (
+  _raw_target_url.startswith('https://')
+  and (_raw_target_url | length) > 8
+  and _raw_target_url[8] not in ['/', '\\']
+  and (' ' not in _raw_target_url)
+  and ('\t' not in _raw_target_url)
+  and ('\n' not in _raw_target_url)
+  and ('\r' not in _raw_target_url)
+) %}
+{% set _fields = fields if fields is defined and fields is mapping else (grant_action.fields if grant_action is defined and grant_action is not none and grant_action.fields is defined and grant_action.fields is mapping else {}) %}
+{% set _auto_submit = auto_submit if auto_submit is defined else true %}
+{% set _submit_label = submit_label if submit_label is defined and submit_label else 'Tiếp tục kết nối WiFi' %}
+{% set _raw_prefix = (static_prefix | string | trim) if static_prefix is defined and static_prefix else '/static/portal' %}
+{% set _static_prefix = _raw_prefix if (_raw_prefix.startswith('/') and not _raw_prefix.startswith('//') and not _raw_prefix.startswith('/\\')) else '/static/portal' %}
+
+{% block title %}{{ 'Đang xác thực kết nối WiFi' if _is_valid_https_target else 'Không thể chuyển tiếp xác thực' }} — CTIN Smart WiFi{% endblock %}
+
+{% block head_extra %}
+  {% if _is_valid_https_target and _auto_submit %}
+  <script src="{{ _static_prefix }}/grant_autosubmit.js" defer></script>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+  {% if _is_valid_https_target %}
+    <span class="badge badge-info">Đang khởi tạo cấp quyền</span>
+    <h1 class="portal-title">Đang chuyển tiếp xác thực WiFi</h1>
+    <p class="portal-lead">
+      Hệ thống đang gửi yêu cầu xác thực tới thiết bị mạng. Quyền truy cập Internet chỉ được mở sau khi hệ thống mạng xác nhận phiên thành công.
+    </p>
+
+    <form id="swm-grant-form" method="post" action="{{ _raw_target_url }}" data-autosubmit="{{ 'true' if _auto_submit else 'false' }}">
+      {% for field_name, field_value in _fields.items() %}
+      <input type="hidden" name="{{ field_name }}" value="{{ field_value }}">
+      {% endfor %}
+
+      <div class="portal-actions">
+        <button type="submit" class="btn btn-primary">{{ _submit_label }}</button>
+      </div>
+    </form>
+
+    <noscript>
+      <div class="meta-box">
+        <p>Trình duyệt hoặc cửa sổ WiFi đang tắt JavaScript tự động gửi. Vui lòng nhấn nút <strong>{{ _submit_label }}</strong> ở trên để tiếp tục.</p>
+      </div>
+    </noscript>
+
+    <p class="helper-text">
+      Nếu quá trình không tự chuyển tiếp sau vài giây, hãy nhấn nút <strong>{{ _submit_label }}</strong> ở trên.
+    </p>
+  {% else %}
+    <span class="badge badge-error">Fail-Closed</span>
+    <h1 class="portal-title">Không thể khởi tạo cấp quyền WiFi</h1>
+    <p class="portal-lead">
+      Đích xác thực không hợp lệ hoặc không sử dụng kết nối HTTPS an toàn. Quyền truy cập Internet tiếp tục bị chặn.
+    </p>
+    <p class="helper-text">
+      Vui lòng ngắt kết nối và kết nối lại WiFi để mở lại cổng xác thực.
+    </p>
+  {% endif %}
+
+  {% if attempt_id is defined and attempt_id %}
+  <div class="meta-box">
+    <p>Mã lượt truy cập: <code>{{ attempt_id }}</code></p>
+  </div>
+  {% endif %}
+{% endblock %}

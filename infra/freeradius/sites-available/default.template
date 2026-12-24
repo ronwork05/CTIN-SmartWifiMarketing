@@ -1,0 +1,97 @@
+# Default virtual server (CP1-06) — Fail-Closed AAA (Planning/04 §3.5, INV-1, INV-2).
+# Access-Accept is produced ONLY when rlm_sql finds a GRANT_INITIATED attempt inside the
+# grant window AND rlm_pap verifies the one-time credential. Everything else rejects.
+
+server default {
+	listen {
+		type = auth
+		ipaddr = *
+		port = 1812
+	}
+
+	listen {
+		type = acct
+		ipaddr = *
+		port = 1813
+	}
+
+	authorize {
+		preprocess
+
+		if (!&User-Name || !&User-Password) {
+			update reply {
+				&Reply-Message := "Access denied"
+			}
+			reject
+		}
+
+		sql {
+			fail = reject
+			invalid = reject
+			notfound = reject
+			noop = reject
+		}
+
+		# Belt and braces: no SQL-provided credential => reject (DB down, window expired,
+		# attempt not GRANT_INITIATED, session not PENDING).
+		if (fail || invalid || notfound || noop || !&control:Password-With-Header) {
+			update reply {
+				&Reply-Message := "Access denied"
+			}
+			reject
+		}
+
+		pap
+
+		if (!&control:Auth-Type) {
+			update reply {
+				&Reply-Message := "Access denied"
+			}
+			reject
+		}
+	}
+
+	authenticate {
+		Auth-Type PAP {
+			pap
+		}
+	}
+
+	preacct {
+		preprocess
+	}
+
+	accounting {
+		# Stable per-session key (Acct-Session-Id based) for idempotent upserts / reconcile.
+		update request {
+			&Acct-Unique-Session-Id := "%{md5:%{User-Name},%{Acct-Session-Id},%{%{NAS-IPv6-Address}:-%{NAS-IP-Address}},%{NAS-Identifier},%{NAS-Port-Id},%{Acct-Multi-Session-Id}}"
+		}
+
+		# Source of truth for reconciliation: radacct in PostgreSQL (UTC timestamptz).
+		sql
+
+		# Forward normalized JSON to the internal backend (module `aaa`). Soft-fail so a
+		# backend restart never loses the radacct record.
+		update control {
+			&REST-HTTP-Header := "X-Internal-AAA-Token: <internal-aaa-token>"
+		}
+		-rest
+
+		attr_filter.accounting_response
+	}
+
+	post-auth {
+		update reply {
+			&Message-Authenticator := 0x00
+		}
+		-sql
+
+		Post-Auth-Type REJECT {
+			-sql
+			attr_filter.access_reject
+			update reply {
+				&Message-Authenticator := 0x00
+			}
+		}
+	}
+}

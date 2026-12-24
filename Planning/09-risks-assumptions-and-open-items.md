@@ -15,7 +15,7 @@
 
 | ID | Rủi ro | P | I | Mức | Biện pháp giảm thiểu | Chủ sở hữu | Liên quan |
 | :--- | :--- | :-: | :-: | :-: | :--- | :-: | :--- |
-| **R-01** | **CNA khác biệt theo OS/phiên bản** (iOS/Android/Windows): CNA không bật, chặn JS/cookie, đóng cửa sổ sớm | Cao | Cao | **Cao** | Portal SSR + JS tối thiểu (`ADR-012`); fallback link mở trình duyệt; test `3/3` OS thật (`TC-CP1-01..03`); ghi `model/OS` trong Inventory | Dev | `06` |
+| **R-01** | **CNA khác biệt theo OS/phiên bản** (iOS/Android/Windows): CNA không bật, chặn JS/cookie, đóng cửa sổ sớm | Cao | Cao | **Cao** | Portal SSR + JS tối thiểu (`ADR-012`); fallback link mở trình duyệt; test `3/3` OS thật (`TC-CP1-01..03`); ghi `model/OS` trong Inventory. *(Thực nghiệm Android 16: WebView CNA chỉ tin System CA, cần chạm `CONTINUE ANYWAY VIA BROWSER` → Chrome khi dùng Local Lab Root CA; Production dùng CA công cộng)* | Dev | `06` |
 | **R-02** | **AP22 là Cloud-Managed, không có API Tier 2**; thay đổi firmware/Cloud có thể đổi hành vi redirect/POST | Trung bình | Cao | **Cao** | Capability Truth (`ADR-003`); Runbook + Snapshot S1; khóa phiên bản firmware khi test; contract test sau mỗi nâng cấp | Dev/Network | `04`, `07` |
 | **R-03** | **Đối tác hiểu nhầm "User mới/cũ"** (kỳ vọng đếm theo người) do MAC Randomization | Cao | Trung bình | **Cao** | Định danh 2 Tầng + nhãn UI "Ước lượng theo thiết bị" (`ADR-004`); tài liệu giải thích cho đối tác; đào tạo bán hàng | PO | `05` §3 |
 | **R-04** | **Rủi ro pháp lý PII/Consent** (NĐ 13/2023, luật BVDLCN) khi chuyển từ Lab sang người dùng thật | Trung bình | Cao | **Cao** | Privacy-by-Design (`ADR-005`); consent tách mục đích; mã hóa/mask; audit; rà soát pháp lý trước `Test Small Size` (`TBD-05`) | PO | `05` §4 |
@@ -30,16 +30,16 @@
 
 ## 2. Giả định Hạ tầng Mạng Lab còn mở (`A-LAB-01..06`)
 
-> Giá trị thật **không** đưa vào repo. Mỗi mục cần được **PO chốt**, và **tham vấn Cố vấn Network** chỉ khi liên quan đặc thù hạ tầng.
+> Giá trị thật **không** đưa vào repo (chỉ lưu tại `infra/.env` cục bộ và bản sao của [lab-profile.template.md](../infra/lab-profile.template.md) **ngoài repo**). Mỗi mục cần được **PO chốt**, và **tham vấn Cố vấn Network** chỉ khi liên quan đặc thù hạ tầng. Cập nhật theo task `CP1-01` (`2026-12-17`). **Ngoại lệ PO (§7 bước 5 của [checkpoint-1-execution-plan.md](./checkpoint-1-execution-plan.md), `2026-12-17`):** cho phép mở khóa Nhóm 2 trên nền `CP1-01` hiện có trong lúc tiếp tục chốt `A-LAB-01`/`A-LAB-05` trước `CP1-15` và xác minh `A-LAB-06` tại `CP1-17`.
 
-| ID | Hạng mục | Mô tả / Việc cần chốt | Trạng thái | Người chốt |
-| :--- | :--- | :--- | :---: | :---: |
-| **A-LAB-01** | `<guest-vlan-id>` | VLAN Guest tagged cho 2 SSID; cô lập khỏi LAN | Open | PO + Cố vấn Network |
-| **A-LAB-02** | `<lab-ip>` | IP tĩnh Lab VM (Bridged Adapter, tách Guest VLAN) | Open | PO |
-| **A-LAB-03** | `<portal-domain>` | DNS nội bộ Lab (`A` → `<lab-ip>`) cho Portal; ảnh hưởng CNA/cert | Open | PO |
-| **A-LAB-04** | TLS | **Local Lab Root CA** (cài trên 3 OS) vs Let's Encrypt DNS-01 (tùy chọn); tác động tới CNA trên từng OS | Open | PO |
-| **A-LAB-05** | Firewall ACL 2 lớp + `UDP 1812/1813` | Chỉ mở `TCP 443` tới `<lab-ip>`; chặn LAN/SSH/PG/IP quản trị; `1812/1813` chỉ giữa `<ap22-mgmt-ip>` ↔ `<lab-ip>` | Open | PO + Cố vấn Network |
-| **A-LAB-06** | Hành vi/Log Cloud Portal | Định dạng + múi giờ log Cloud Portal; **Private Network Mode**; hỗ trợ CoA/Disconnect (`UNKNOWN` tại [04](./04-hardware-abstraction-and-adapter-spec.md)) | Open | PO + Cố vấn Network |
+| ID | Hạng mục | Mô tả / Việc cần chốt | Trạng thái | Người chốt | Biến tham chiếu & Ghi chú `CP1-01` |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| **A-LAB-01** | `<guest-vlan-id>` | VLAN Guest tagged cho 2 SSID; cô lập khỏi LAN *(PO duyệt `2026-12-23`: CP1 Lab dùng **AP-NAT + Restricted** thay thế; Tagged VLAN dời sang trước `Test Small Size`)* | `Closed — Deferred (CP1 Lab: AP-NAT + Restricted; Tagged VLAN trước Small Size — 2026-12-23)` | PO | `GUEST_VLAN_ID=ap-nat` trong [infra/.env.example](../infra/.env.example); không dùng Tagged VLAN ở CP1 Lab, vẫn bắt buộc kiểm chứng cô lập bằng `TC-CP1-08` (`probe_guest_isolation.sh`) + UFW Lớp 2 |
+| **A-LAB-02** | `<lab-ip>` | IP tĩnh Lab VM (Bridged Adapter, tách Guest VLAN) | `Closed (lưu ngoài repo — 2026-12-17)` | PO | `LAB_VM_IP` trong [infra/.env.example](../infra/.env.example); giá trị thật lưu ngoài repo |
+| **A-LAB-03** | `<portal-domain>` | DNS nội bộ Lab (`A` → `<lab-ip>`) cho Portal; ảnh hưởng CNA/cert | `Closed (lưu ngoài repo — 2026-12-17)` | PO | `PORTAL_DOMAIN`, `PORTAL_BASE_URL` trong [infra/.env.example](../infra/.env.example); đã dựng DNS nội bộ (`dnsmasq`) trên Lab VM (`<lab-ip>:53`) và gán làm Static Primary DNS cho 2 SSID Lab |
+| **A-LAB-04** | TLS | **Local Lab Root CA** (cài trên 3 OS) vs Let's Encrypt DNS-01 (tùy chọn); tác động tới CNA trên từng OS | `Closed (lưu ngoài repo — 2026-12-17)` | PO | Chọn `local-lab-ca`; `TLS_MODE`, `TLS_CERT_PATH`, `TLS_KEY_PATH` |
+| **A-LAB-05** | Firewall ACL 2 lớp + `UDP 1812/1813` | Chỉ mở `TCP 443` tới `<lab-ip>`; chặn LAN/SSH/PG/IP quản trị; `1812/1813` chỉ giữa `<ap22-mgmt-ip>` ↔ `<lab-ip>` | `Closed (2026-12-24)` | PO + Cố vấn Network | `AP22_MGMT_IP`, `RADIUS_CLIENT_IP`; đã hoàn tất Cloud Portal Lớp 1, UFW Lớp 2, `DOCKER-USER` & DHCP Reservation; kiểm chứng **`TC-CP1-08` 18/18 PASS** |
+| **A-LAB-06** | Hành vi/Log Cloud Portal | Định dạng + múi giờ log Cloud Portal; **Private Network Mode**; hỗ trợ CoA/Disconnect (`UNSUPPORTED` tại [04](./04-hardware-abstraction-and-adapter-spec.md)) | `Closed (2026-12-24)` | PO + Cố vấn Network | Đã xác minh live trên AP22 FW `3.4.2.0`: `HTML_FORM_POST` (`cmd=authenticate`, `user`/`password`), bắt buộc `Message-Authenticator` ở FreeRADIUS `post-auth`, `Session-Timeout=900 s`, Accounting `Start/Stop` (`Session-Timeout`, `Idle-Timeout`), không có Private Network Mode / CoA UI; đối soát `UTC ±5s` lấy FreeRADIUS + PostgreSQL UTC làm chuẩn |
 
 ---
 

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% set _title = page_title if page_title is defined and page_title else 'Không thể xác thực kết nối WiFi' %}
+{% set _message = message if message is defined and message else 'Yêu cầu xác thực không hợp lệ, đã hết hạn hoặc hệ thống đang tạm thời gián đoạn. Quyền truy cập Internet được giữ ở trạng thái chặn.' %}
+{% set _guidance = guidance if guidance is defined and guidance else 'Vui lòng ngắt kết nối và kết nối lại mạng WiFi để thử lại.' %}
+{% set _error_code = error_code if error_code is defined and error_code else 'FAIL_CLOSED' %}
+
+{% block title %}{{ _title }} — CTIN Smart WiFi{% endblock %}
+
+{% block content %}
+  <span class="badge badge-error">Fail-Closed</span>
+  <h1 class="portal-title">{{ _title }}</h1>
+  <p class="portal-lead">{{ _message }}</p>
+  <p class="helper-text">{{ _guidance }}</p>
+
+  <div class="meta-box">
+    <p><strong>Trạng thái mạng:</strong> Chặn truy cập Internet (Fail-Closed).</p>
+    <p>Mã lỗi: <code>{{ _error_code }}</code></p>
+    {% if http_status is defined and http_status %}
+    <p>HTTP Status: <code>{{ http_status }}</code></p>
+    {% endif %}
+    {% if correlation_id is defined and correlation_id %}
+    <p>Mã đối soát: <code>{{ correlation_id }}</code></p>
+    {% endif %}
+  </div>
+{% endblock %}

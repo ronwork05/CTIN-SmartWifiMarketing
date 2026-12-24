@@ -1,0 +1,17 @@
+# RADIUS clients (CP1-06). Only the AP22 / Cloud Auth management address is allowed.
+# Placeholders are substituted by entrypoint.sh from environment variables at container
+# start (RADIUS_CLIENT_IP, RADIUS_SHARED_SECRET, RADIUS_REQUIRE_MESSAGE_AUTHENTICATOR).
+# Never commit real values. No wildcard (0.0.0.0/0) client is defined (Planning/04 §3.5).
+
+client ap22_mgmt {
+	ipaddr = <ap22-mgmt-ip>
+	proto = udp
+	secret = "<replace-with-strong-radius-shared-secret>"
+	require_message_authenticator = <radius-require-message-authenticator>
+	nas_type = other
+	limit {
+		max_connections = 16
+		lifetime = 0
+		idle_timeout = 30
+	}
+}

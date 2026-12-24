@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% set _welcome_title = welcome_title if welcome_title is defined and welcome_title else 'Chào mừng bạn sử dụng WiFi' %}
+{% set _welcome_message = welcome_message if welcome_message is defined and welcome_message else 'Vui lòng đọc và đồng ý điều khoản truy cập trước khi kết nối Internet.' %}
+{% set _terms_title = terms_title if terms_title is defined and terms_title else 'Điều khoản sử dụng WiFi' %}
+{% set _terms_text = terms_text if terms_text is defined and terms_text else 'Bằng việc nhấn Đồng ý, bạn xác nhận tuân thủ chính sách sử dụng mạng WiFi công cộng.' %}
+{% set _accept_label = accept_label if accept_label is defined and accept_label else 'Đồng ý và kết nối WiFi' %}
+{% set _decline_label = decline_label if decline_label is defined and decline_label else 'Từ chối' %}
+{% set _raw_action = (decision_action | string | trim) if decision_action is defined and decision_action else '/portal/decision' %}
+{% set _decision_action = _raw_action if (_raw_action.startswith('/') and not _raw_action.startswith('//') and not _raw_action.startswith('/\\')) else '/portal/decision' %}
+{% set _raw_browser_url = ((open_in_browser_url | string | trim) if open_in_browser_url is defined and open_in_browser_url else ((portal_url | string | trim) if portal_url is defined and portal_url else '')) %}
+{% set _safe_browser_url = _raw_browser_url if (_raw_browser_url.startswith('/') and not _raw_browser_url.startswith('//') and not _raw_browser_url.startswith('/\\')) else '' %}
+
+{% block title %}{{ _welcome_title }} — CTIN Smart WiFi{% endblock %}
+
+{% block content %}
+  <span class="badge badge-info">Cổng xác thực WiFi</span>
+  <h1 class="portal-title">{{ _welcome_title }}</h1>
+  <p class="portal-lead">{{ _welcome_message }}</p>
+
+  <section class="terms-box" aria-label="Điều khoản truy cập">
+    <h2 class="terms-heading">
+      {{ _terms_title }}
+      {% if terms_version is defined and terms_version %}
+      ({{ terms_version }})
+      {% endif %}
+    </h2>
+    <p class="terms-body">{{ _terms_text }}</p>
+  </section>
+
+  <form method="post" action="{{ _decision_action }}">
+    <input type="hidden" name="attempt_id" value="{{ attempt_id if attempt_id is defined and attempt_id else '' }}">
+    <input type="hidden" name="attempt_token" value="{{ attempt_token if attempt_token is defined and attempt_token else '' }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token if csrf_token is defined and csrf_token else '' }}">
+
+    <div class="portal-actions">
+      <button type="submit" name="decision" value="ACCEPT" class="btn btn-primary">
+        {{ _accept_label }}
+      </button>
+      <button type="submit" name="decision" value="DECLINE" class="btn btn-secondary">
+        {{ _decline_label }}
+      </button>
+    </div>
+  </form>
+
+  <section class="cna-fallback" aria-label="Hỗ trợ trình duyệt">
+    <p class="helper-text">
+      Nếu cửa sổ đăng nhập WiFi trên thiết bị bị hạn chế hoặc không phản hồi, hãy mở trang này bằng trình duyệt (Safari, Chrome hoặc Edge).
+    </p>
+    {% if _safe_browser_url %}
+    <a href="{{ _safe_browser_url }}" class="btn btn-link" target="_blank" rel="noopener noreferrer">
+      Mở bằng trình duyệt
+    </a>
+    {% endif %}
+  </section>
+{% endblock %}

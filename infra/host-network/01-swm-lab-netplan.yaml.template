@@ -1,0 +1,33 @@
+# ==============================================================================
+# CTIN Smart WiFi Marketing (SWM) — VM_Lab Static IP Netplan Template (CP1-15)
+# ==============================================================================
+# QUY TAC BAO MAT (INV-2, Planning/06 §5.2):
+# 1. File nay trong Git CHI chua placeholder — TUYET DOI KHONG dien IP/gateway/
+#    interface that vao repo.
+# 2. Luu ban da dien gia tri that ngoai repo tai:
+#      swm-lab-private/host-network/01-swm-lab-netplan.yaml
+# 3. Chi ap dung tren VM_Lab (Ubuntu Server 26.04.1 LTS, sau khi da chup
+#    Snapshot S3 sach) voi quyen 0600 va LUON dung `netplan try` de tranh mat SSH:
+#      sudo install -m 600 /path/to/01-swm-lab-netplan.yaml /etc/netplan/01-swm-lab-netplan.yaml
+#      sudo netplan generate
+#      sudo netplan try --timeout 120
+#      ip -4 addr show <netplan-interface>
+# ==============================================================================
+
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    <netplan-interface>:
+      # Card Bridged Adapter tach biet Guest VLAN / AP-NAT khoi LAN noi bo
+      dhcp4: false
+      dhcp6: false
+      addresses:
+        - <lab-ip>/<prefix-len>
+      routes:
+        - to: default
+          via: <gateway-ip>
+      nameservers:
+        addresses:
+          - <upstream-dns-1>
+          - <upstream-dns-2>

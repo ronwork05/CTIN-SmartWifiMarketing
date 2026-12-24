@@ -1,0 +1,153 @@
+# rlm_sql PostgreSQL queries for SWM (CP1-06) — Planning/04 §3.5, Planning/05 §2.4.
+# Placeholders (<swm-grant-window-seconds>, <radius-session-timeout-seconds>) are
+# substituted by entrypoint.sh. Deliberately NO plaintext password is stored anywhere:
+# the "password" checked by rlm_pap is the one-time attempt token, compared against
+# portal_attempts.token_hash (SHA-256).
+
+safe_characters = "@abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_: /"
+
+sql_user_name = "%{User-Name}"
+
+# Event time in UTC (timestamptz). Fallback %l = server "now" (epoch).
+event_timestamp_epoch = "%{%{integer:Event-Timestamp}:-%l}"
+event_timestamp = "TO_TIMESTAMP(${event_timestamp_epoch})"
+
+# ---------------------------------------------------------------------------
+# Authorize (INV-1/INV-2): User-Name = attempt_id. Accept ONLY when the attempt is
+# GRANT_INITIATED within the short grant window and its session is still PENDING.
+# No row (or DB error) => no check item => Access-Reject (Fail-Closed).
+# ---------------------------------------------------------------------------
+authorize_check_query = "\
+	SELECT 1 AS id, pa.attempt_id::text AS username, \
+	'Password-With-Header' AS attribute, '{sha256}' || pa.token_hash AS value, ':=' AS op \
+	FROM portal_attempts pa \
+	JOIN network_sessions ns ON ns.attempt_id = pa.attempt_id AND ns.tenant_id = pa.tenant_id \
+	WHERE pa.attempt_id = (CASE WHEN pg_input_is_valid('%{SQL-User-Name}', 'uuid') THEN '%{SQL-User-Name}' END)::uuid \
+	AND pa.status = 'GRANT_INITIATED' \
+	AND pa.grant_initiated_at IS NOT NULL \
+	AND pa.grant_initiated_at >= NOW() - INTERVAL '<swm-grant-window-seconds> seconds' \
+	AND pa.grant_initiated_at <= NOW() + INTERVAL '5 seconds' \
+	AND ns.lifecycle_state = 'PENDING' \
+	LIMIT 1"
+
+# Session-Timeout (default from policy; per-campaign override via policy_config).
+authorize_reply_query = "\
+	SELECT 1 AS id, pa.attempt_id::text AS username, 'Session-Timeout' AS attribute, \
+	CASE WHEN cr.policy_config->>'session_timeout_s' ~ '^[1-9][0-9]{0,5}$' \
+	THEN cr.policy_config->>'session_timeout_s' ELSE '<radius-session-timeout-seconds>' END AS value, \
+	':=' AS op \
+	FROM portal_attempts pa \
+	JOIN network_sessions ns ON ns.attempt_id = pa.attempt_id AND ns.tenant_id = pa.tenant_id \
+	LEFT JOIN campaign_revisions cr ON cr.revision_id = pa.campaign_revision_id AND cr.tenant_id = pa.tenant_id \
+	WHERE pa.attempt_id = (CASE WHEN pg_input_is_valid('%{SQL-User-Name}', 'uuid') THEN '%{SQL-User-Name}' END)::uuid \
+	AND pa.status = 'GRANT_INITIATED' \
+	AND pa.grant_initiated_at IS NOT NULL \
+	AND pa.grant_initiated_at >= NOW() - INTERVAL '<swm-grant-window-seconds> seconds' \
+	AND pa.grant_initiated_at <= NOW() + INTERVAL '5 seconds' \
+	AND ns.lifecycle_state = 'PENDING' \
+	UNION ALL \
+	SELECT 2 AS id, pa.attempt_id::text AS username, 'Idle-Timeout' AS attribute, \
+	cr.policy_config->>'idle_timeout_s' AS value, ':=' AS op \
+	FROM portal_attempts pa \
+	JOIN network_sessions ns ON ns.attempt_id = pa.attempt_id AND ns.tenant_id = pa.tenant_id \
+	JOIN campaign_revisions cr ON cr.revision_id = pa.campaign_revision_id AND cr.tenant_id = pa.tenant_id \
+	WHERE pa.attempt_id = (CASE WHEN pg_input_is_valid('%{SQL-User-Name}', 'uuid') THEN '%{SQL-User-Name}' END)::uuid \
+	AND pa.status = 'GRANT_INITIATED' \
+	AND pa.grant_initiated_at IS NOT NULL \
+	AND pa.grant_initiated_at >= NOW() - INTERVAL '<swm-grant-window-seconds> seconds' \
+	AND pa.grant_initiated_at <= NOW() + INTERVAL '5 seconds' \
+	AND ns.lifecycle_state = 'PENDING' \
+	AND cr.policy_config->>'idle_timeout_s' ~ '^[1-9][0-9]{0,5}$' \
+	ORDER BY id"
+
+# ---------------------------------------------------------------------------
+# Post-Auth: credentials are NEVER stored — `pass` is always [REDACTED] (INV-4).
+# ---------------------------------------------------------------------------
+post-auth {
+	query = "\
+		INSERT INTO ${..postauth_table} (username, pass, reply, authdate) \
+		VALUES ('%{SQL-User-Name}', '[REDACTED]', '%{reply:Packet-Type}', NOW())"
+}
+
+# ---------------------------------------------------------------------------
+# Accounting Start / Interim-Update / Stop (acct_session_id for UTC +/-5s reconcile).
+# Idempotent upserts keyed by acctuniqueid. MACs are stored only as SHA-256 hashes.
+# ---------------------------------------------------------------------------
+accounting {
+	reference = "%{tolower:type.%{%{Acct-Status-Type}:-none}.query}"
+
+	type {
+		accounting-on {
+			query = "\
+				UPDATE ${....acct_table1} \
+				SET acctstoptime = ${....event_timestamp}, acctterminatecause = 'NAS-Reboot' \
+				WHERE acctstoptime IS NULL \
+				AND nasipaddress = '%{%{NAS-IP-Address}:-%{Packet-Src-IP-Address}}'"
+		}
+
+		accounting-off {
+			query = "${..accounting-on.query}"
+		}
+
+		start {
+			query = "\
+				INSERT INTO ${....acct_table1} \
+				(acctsessionid, acctuniqueid, username, nasipaddress, nasportid, \
+				acctstarttime, acctupdatetime, acctsessiontime, acctinputoctets, acctoutputoctets, \
+				calledstationid, callingstationid) \
+				VALUES ('%{Acct-Session-Id}', '%{Acct-Unique-Session-Id}', '%{SQL-User-Name}', \
+				'%{%{NAS-IP-Address}:-%{Packet-Src-IP-Address}}', '%{%{NAS-Port-Id}:-%{NAS-Port}}', \
+				${....event_timestamp}, ${....event_timestamp}, 0, 0, 0, \
+				encode(sha256(convert_to(lower('%{Called-Station-Id}'), 'UTF8')), 'hex'), \
+				encode(sha256(convert_to(lower('%{Calling-Station-Id}'), 'UTF8')), 'hex')) \
+				ON CONFLICT (acctuniqueid) DO UPDATE SET \
+				acctstarttime = COALESCE(${....acct_table1}.acctstarttime, EXCLUDED.acctstarttime), \
+				acctupdatetime = EXCLUDED.acctupdatetime"
+		}
+
+		interim-update {
+			query = "\
+				INSERT INTO ${....acct_table1} \
+				(acctsessionid, acctuniqueid, username, nasipaddress, nasportid, \
+				acctstarttime, acctupdatetime, acctsessiontime, acctinputoctets, acctoutputoctets, \
+				calledstationid, callingstationid) \
+				VALUES ('%{Acct-Session-Id}', '%{Acct-Unique-Session-Id}', '%{SQL-User-Name}', \
+				'%{%{NAS-IP-Address}:-%{Packet-Src-IP-Address}}', '%{%{NAS-Port-Id}:-%{NAS-Port}}', \
+				${....event_timestamp} - ('%{%{Acct-Session-Time}:-0}'::bigint * INTERVAL '1 second'), \
+				${....event_timestamp}, '%{%{Acct-Session-Time}:-0}'::bigint, \
+				'%{%{Acct-Input-Gigawords}:-0}'::bigint * 4294967296 + '%{%{Acct-Input-Octets}:-0}'::bigint, \
+				'%{%{Acct-Output-Gigawords}:-0}'::bigint * 4294967296 + '%{%{Acct-Output-Octets}:-0}'::bigint, \
+				encode(sha256(convert_to(lower('%{Called-Station-Id}'), 'UTF8')), 'hex'), \
+				encode(sha256(convert_to(lower('%{Calling-Station-Id}'), 'UTF8')), 'hex')) \
+				ON CONFLICT (acctuniqueid) DO UPDATE SET \
+				acctupdatetime = EXCLUDED.acctupdatetime, \
+				acctsessiontime = EXCLUDED.acctsessiontime, \
+				acctinputoctets = EXCLUDED.acctinputoctets, \
+				acctoutputoctets = EXCLUDED.acctoutputoctets"
+		}
+
+		stop {
+			query = "\
+				INSERT INTO ${....acct_table1} \
+				(acctsessionid, acctuniqueid, username, nasipaddress, nasportid, \
+				acctstarttime, acctupdatetime, acctstoptime, acctsessiontime, \
+				acctinputoctets, acctoutputoctets, calledstationid, callingstationid, acctterminatecause) \
+				VALUES ('%{Acct-Session-Id}', '%{Acct-Unique-Session-Id}', '%{SQL-User-Name}', \
+				'%{%{NAS-IP-Address}:-%{Packet-Src-IP-Address}}', '%{%{NAS-Port-Id}:-%{NAS-Port}}', \
+				${....event_timestamp} - ('%{%{Acct-Session-Time}:-0}'::bigint * INTERVAL '1 second'), \
+				${....event_timestamp}, ${....event_timestamp}, '%{%{Acct-Session-Time}:-0}'::bigint, \
+				'%{%{Acct-Input-Gigawords}:-0}'::bigint * 4294967296 + '%{%{Acct-Input-Octets}:-0}'::bigint, \
+				'%{%{Acct-Output-Gigawords}:-0}'::bigint * 4294967296 + '%{%{Acct-Output-Octets}:-0}'::bigint, \
+				encode(sha256(convert_to(lower('%{Called-Station-Id}'), 'UTF8')), 'hex'), \
+				encode(sha256(convert_to(lower('%{Calling-Station-Id}'), 'UTF8')), 'hex'), \
+				'%{Acct-Terminate-Cause}') \
+				ON CONFLICT (acctuniqueid) DO UPDATE SET \
+				acctupdatetime = EXCLUDED.acctupdatetime, \
+				acctstoptime = EXCLUDED.acctstoptime, \
+				acctsessiontime = EXCLUDED.acctsessiontime, \
+				acctinputoctets = EXCLUDED.acctinputoctets, \
+				acctoutputoctets = EXCLUDED.acctoutputoctets, \
+				acctterminatecause = EXCLUDED.acctterminatecause"
+		}
+	}
+}

@@ -1,0 +1,21 @@
+# Loopback-only Status-Server used by the container healthcheck (CP1-06).
+# The secret is generated per container start (never stored in the repo or the image).
+server status {
+	listen {
+		type = status
+		ipaddr = 127.0.0.1
+		port = 18121
+	}
+
+	client status_local {
+		ipaddr = 127.0.0.1
+		secret = "<ephemeral-status-secret>"
+	}
+
+	authorize {
+		ok
+		Autz-Type Status-Server {
+			ok
+		}
+	}
+}

@@ -7,7 +7,7 @@ Thư mục `Planning/` là **bộ tài liệu định hướng, kiến trúc và
 | **Phiên bản bộ tài liệu** | `v2.0` — `Active Baseline` |
 | **Quyền quyết định** | Project Owner / Researcher (PO) — Reviewer duy nhất |
 | **Nguồn quyết định** | [00-brainstorm.md](./00-brainstorm.md) (10 quyết định `A1..A6`, `B1..B4`) + Stack Option 1 + Git Option B |
-| **Phạm vi hiện tại** | Lab: `CP1` → `CP2` → `CP3 (5 live + 3 schema-ready)` → `CP-ADV` (định hướng) |
+| **Phạm vi hiện tại** | Lab: `CP1` *(Done & PO Signed-off `2026-12-24`)* → `CP2` *(Sẵn sàng)* → `CP3 (5 live + 3 schema-ready)` → `CP-ADV` (định hướng) |
 
 ---
 
@@ -52,6 +52,8 @@ Mọi quyết định được xác lập lại từ đầu qua phiên phản bi
 | 07 | [07-snapshot-rollback-and-recovery-strategy.md](./07-snapshot-rollback-and-recovery-strategy.md) | Snapshot, Rollback < 15 phút, sự cố Fail-Closed, RPO/RTO | Active v2.0 |
 | 08 | [08-architecture-decision-records.md](./08-architecture-decision-records.md) | `ADR-001..012` | Active v2.0 |
 | 09 | [09-risks-assumptions-and-open-items.md](./09-risks-assumptions-and-open-items.md) | `R-01..10`, `A-LAB-01..06`, `TBD-01..07`, checklist Small Size | Active (sống) |
+| CP1 | [checkpoint-1-execution-plan.md](./checkpoint-1-execution-plan.md) | Kế hoạch triển khai thực thi Checkpoint 1 theo 9 nhóm (27 task), tracking & cổng duyệt PO | Completed & PO Signed-off (`2026-12-24`) |
+| CP1-AP | [cp1-acceptance-packet.md](./cp1-acceptance-packet.md) | Hồ sơ nghiệm thu Checkpoint 1 (`12/12` TC PASS, `INV-1..5`, Redaction 7/7, Golden `S1..S4`) | Approved & PO Signed-off (`2026-12-24`) |
 
 ### 3.1. Kho tài liệu tham khảo gốc (`docs/` — chỉ đọc, không phải baseline)
 

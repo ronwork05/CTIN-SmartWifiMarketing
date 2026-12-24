@@ -1,0 +1,40 @@
+{% set _lang = lang if lang is defined and lang else 'vi' %}
+{% set _raw_prefix = (static_prefix | string | trim) if static_prefix is defined and static_prefix else '/static/portal' %}
+{% set _static_prefix = _raw_prefix if (_raw_prefix.startswith('/') and not _raw_prefix.startswith('//') and not _raw_prefix.startswith('/\\')) else '/static/portal' %}
+{% set _brand_name = brand_name if brand_name is defined and brand_name else 'CTIN Smart WiFi' %}
+<!DOCTYPE html>
+<html lang="{{ _lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Cache-Control" content="no-store">
+  <title>{% block title %}{{ page_title if page_title is defined and page_title else 'CTIN Smart WiFi Portal' }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ _static_prefix }}/portal.css">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <div class="portal-shell">
+    <header class="portal-header">
+      <div class="brand-mark" aria-hidden="true">WiFi</div>
+      <div class="brand-text">
+        <span class="brand-name">{{ _brand_name }}</span>
+        {% if ssid is defined and ssid %}
+        <span class="brand-ssid">Mạng WiFi: {{ ssid }}</span>
+        {% endif %}
+      </div>
+    </header>
+
+    <main class="portal-card" role="main">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="portal-footer">
+      <p class="footer-note">CTIN Smart WiFi Marketing &middot; Kết nối an toàn</p>
+      {% if correlation_id is defined and correlation_id %}
+      <p class="footer-meta">Mã tham chiếu: <code>{{ correlation_id }}</code></p>
+      {% endif %}
+    </footer>
+  </div>
+</body>
+</html>

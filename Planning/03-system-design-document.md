@@ -28,8 +28,10 @@
 
 ### 1.1. Cây thư mục mã nguồn đề xuất (Modular Monolith)
 
+> **Quy ước đường dẫn gốc (đã chốt ngày `2026-12-17` tại [checkpoint-1-execution-plan.md](./checkpoint-1-execution-plan.md) §2.2):** Đặt trực tiếp `backend/`, `infra/`, `tests/`, `Planning/` ngang hàng tại root repo (`<repo-root>/`), giữ nguyên package Python `backend/src/swm/`.
+
 ```text
-swm/
+<repo-root>/
 ├── backend/
 │   ├── pyproject.toml
 │   ├── alembic/                       # Migration theo CP1 / CP2 / CP3

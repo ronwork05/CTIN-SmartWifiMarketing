@@ -1,0 +1,40 @@
+# rlm_sql -> PostgreSQL (CP1-06). Placeholders are substituted by entrypoint.sh.
+# pool start = 0: the server starts (and `freeradius -XC` passes) without a live DB;
+# every request then fails closed (Access-Reject) while PostgreSQL is unavailable.
+sql {
+	driver = "rlm_sql_postgresql"
+	dialect = "postgresql"
+
+	server = "<postgres-host>"
+	port = <postgres-port>
+	login = "<radius-db-user>"
+	password = "<radius-db-password>"
+	radius_db = "<postgres-db>"
+
+	acct_table1 = "radacct"
+	acct_table2 = "radacct"
+	postauth_table = "radpostauth"
+	authcheck_table = "radcheck"
+	authreply_table = "radreply"
+	groupcheck_table = "radgroupcheck"
+	groupreply_table = "radgroupreply"
+	usergroup_table = "radusergroup"
+
+	delete_stale_sessions = yes
+	read_groups = no
+	read_profiles = no
+	read_clients = no
+
+	pool {
+		start = 0
+		min = 0
+		max = 16
+		spare = 0
+		uses = 0
+		retry_delay = 5
+		lifetime = 0
+		idle_timeout = 60
+	}
+
+	$INCLUDE ${modconfdir}/${.:name}/main/${dialect}/queries.conf
+}

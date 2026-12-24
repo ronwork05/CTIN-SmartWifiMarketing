@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# CTIN Smart WiFi Marketing (SWM) — VM_Lab Host UFW ACL Layer 2 Template (CP1-15)
+# ==============================================================================
+# QUY TAC BAO MAT (INV-2 Fail-Closed, Planning/02 §5.1, Planning/06 §5.2):
+# 1. File nay trong Git CHI chua placeholder — TUYET DOI KHONG dien IP/subnet
+#    that vao repo.
+# 2. Sao chep ra ngoai repo tai `swm-lab-private/host-network/ufw-lab-rules.sh`,
+#    thay cac placeholder ben duoi bang gia tri that (A-LAB-02, A-LAB-05),
+#    kiem tra lai truoc khi chay tren VM_Lab (sau khi da chup Snapshot S3 sach).
+# 3. CHONG MAT KET NOI SSH:
+#    - Luon mo SSH 22 tu <mgmt-subnet> (hoac <mgmt-interface>) TRUOC `ufw enable`.
+#    - San sang VirtualBox Console du phong truoc khi ap dung.
+# ==============================================================================
+
+set -euo pipefail
+
+# --- Thay cac gia tri nay trong ban ngoai repo (swm-lab-private/) -------------
+LAB_IP="<lab-ip>"
+AP22_MGMT_IP="<ap22-mgmt-ip>"
+MGMT_SUBNET="<mgmt-subnet>"
+# Tuy chon: neu SSH quan tri di qua card NAT/host-only rieng, dat MGMT_IFACE
+# va uu tien rule `in on "$MGMT_IFACE"`. Mac dinh loc theo MGMT_SUBNET.
+MGMT_IFACE="<mgmt-interface>"
+
+for val in "$LAB_IP" "$AP22_MGMT_IP" "$MGMT_SUBNET"; do
+  if [[ "$val" == \<*\> ]]; then
+    echo "ERROR: Placeholder chua duoc thay the ($val). Hay chay ban sao ngoai repo." >&2
+    exit 1
+  fi
+done
+
+echo "[1/6] Thiet lap chinh sach mac dinh Fail-Closed..."
+sudo ufw --force reset
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw default deny routed
+
+echo "[2/6] Giu quyen quan tri SSH 22 CHI tu subnet quan tri (chan Guest VLAN)..."
+if [[ "$MGMT_IFACE" != \<*\> && -n "$MGMT_IFACE" ]]; then
+  sudo ufw allow in on "$MGMT_IFACE" from "$MGMT_SUBNET" to any port 22 proto tcp comment "SWM-MGMT-SSH"
+else
+  sudo ufw allow in from "$MGMT_SUBNET" to "$LAB_IP" port 22 proto tcp comment "SWM-MGMT-SSH"
+fi
+
+echo "[3/6] Mo cong Portal HTTPS 443 va DNS noi bo 53 (TCP/UDP) toi LAB_IP..."
+sudo ufw allow in to "$LAB_IP" port 443 proto tcp comment "SWM-PORTAL-HTTPS"
+sudo ufw allow in to "$LAB_IP" port 53 proto tcp comment "SWM-LAB-DNS-TCP"
+sudo ufw allow in to "$LAB_IP" port 53 proto udp comment "SWM-LAB-DNS-UDP"
+
+echo "[4/6] Mo cong RADIUS 1812/1813 CHI tu AP22_MGMT_IP toi LAB_IP..."
+sudo ufw allow in from "$AP22_MGMT_IP" to "$LAB_IP" port 1812 proto udp comment "SWM-RADIUS-AUTH"
+sudo ufw allow in from "$AP22_MGMT_IP" to "$LAB_IP" port 1813 proto udp comment "SWM-RADIUS-ACCT"
+
+echo "[5/6] Chan tuong minh PostgreSQL 5432 tren host (defense-in-depth)..."
+sudo ufw deny in to any port 5432 proto tcp comment "SWM-DENY-PG-HOST"
+
+echo "[6/6] Bat UFW va in trang thai kiem chung..."
+sudo ufw --force enable
+sudo ufw status numbered
+
+cat <<'EOF'
+
+[LUU Y QUAN TRONG TRUOC KHI DUNG DOCKER ENGINE / CP1-17]
+Docker tu chen rule DNAT/FORWARD trong chain iptables `DOCKER`, co the vuot qua
+chain `INPUT` cua UFW doi voi cac cong publish trong `infra/docker-compose.yml`
+(`443/tcp`, `1812/udp`, `1813/udp`).
+De giu Fail-Closed tuyet doi sau khi cai Docker Engine:
+1. Dat `NGINX_BIND_ADDRESS=<lab-ip>` va `RADIUS_BIND_ADDRESS=<lab-ip>` trong `infra/.env` (ngoai repo).
+2. Them rule chan `DOCKER-USER` trong `/etc/ufw/after.rules` (hoac systemd unit):
+   - Chi cho phep `UDP 1812/1813` tu `<ap22-mgmt-ip>` -> `RETURN`
+   - `DROP` moi goi `UDP 1812/1813` tu nguon khac toi container FreeRADIUS.
+EOF

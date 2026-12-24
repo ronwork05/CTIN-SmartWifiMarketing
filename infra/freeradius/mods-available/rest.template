@@ -1,0 +1,25 @@
+# rlm_rest (CP1-06): forwards normalized RADIUS Accounting (Start/Interim-Update/Stop)
+# as JSON to the internal backend (module `aaa`, CP1-11 / CP1-13). Docker-internal only.
+# pool start = 0 so the AAA server still starts while the backend is restarting.
+rest {
+	connect_uri = "<swm-internal-aaa-url>"
+	connect_timeout = 3.0
+	timeout = 4.0
+
+	accounting {
+		uri = "${..connect_uri}/internal/aaa/accounting"
+		method = 'post'
+		body = 'json'
+	}
+
+	pool {
+		start = 0
+		min = 0
+		max = 16
+		spare = 0
+		uses = 0
+		retry_delay = 5
+		lifetime = 0
+		idle_timeout = 60
+	}
+}

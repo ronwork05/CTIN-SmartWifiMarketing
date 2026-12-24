@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% set _title = page_title if page_title is defined and page_title else 'Bạn đã từ chối điều khoản truy cập WiFi' %}
+{% set _message = message if message is defined and message else 'Bạn đã chọn từ chối điều khoản sử dụng. Theo chính sách an toàn (Fail-Closed), quyền truy cập Internet chưa được cấp.' %}
+{% set _retry_allowed = retry_allowed if retry_allowed is defined else true %}
+{% set _raw_retry_url = (retry_url | string | trim) if retry_url is defined and retry_url else '' %}
+{% set _safe_retry_url = _raw_retry_url if (_raw_retry_url.startswith('/') and not _raw_retry_url.startswith('//') and not _raw_retry_url.startswith('/\\')) else '' %}
+
+{% block title %}{{ _title }} — CTIN Smart WiFi{% endblock %}
+
+{% block content %}
+  <span class="badge badge-warn">Đã từ chối</span>
+  <h1 class="portal-title">{{ _title }}</h1>
+  <p class="portal-lead">{{ _message }}</p>
+
+  <div class="meta-box">
+    <p><strong>Trạng thái mạng:</strong> Chưa cấp quyền truy cập Internet.</p>
+    {% if message_key is defined and message_key %}
+    <p>Mã thông báo: <code>{{ message_key }}</code></p>
+    {% endif %}
+    {% if attempt_id is defined and attempt_id %}
+    <p>Mã lượt truy cập: <code>{{ attempt_id }}</code></p>
+    {% endif %}
+  </div>
+
+  {% if _retry_allowed %}
+  {% if _safe_retry_url %}
+  <div class="portal-actions">
+    <a href="{{ _safe_retry_url }}" class="btn btn-primary">Quay lại trang điều khoản</a>
+  </div>
+  {% endif %}
+  <p class="helper-text">
+    Nếu bạn muốn kết nối lại, hãy ngắt kết nối và kết nối lại mạng WiFi để nhận trang xác thực mới.
+  </p>
+  {% endif %}
+{% endblock %}
