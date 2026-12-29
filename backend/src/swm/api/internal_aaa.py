@@ -16,7 +16,6 @@ from swm.api.deps import (
     get_db_session,
     get_runtime,
     lookup_attempt_by_id,
-    resolve_aaa_tenant_id,
 )
 from swm.api.errors import resolve_request_correlation_id
 from swm.core.errors import ForbiddenError, NotFoundError, UnauthenticatedError, ValidationError
@@ -32,6 +31,7 @@ from swm.modules.aaa import (
     AccountingIngest,
     AuthDecisionInput,
     AuthDecisionType,
+    resolve_aaa_tenant_id,
 )
 
 router = APIRouter(prefix="/internal/aaa", tags=["internal-aaa"])
@@ -103,7 +103,15 @@ async def ingest_accounting(
     aaa_ingest: AccountingIngest = Depends(get_aaa_ingest),  # noqa: B008
 ) -> AccountingIngestResponse:
     """Normalize FreeRADIUS JSON (hashing MACs in memory) and reconcile ``network_sessions``."""
-    tenant_id = await resolve_aaa_tenant_id(payload, runtime=runtime, session=session)
+    if runtime.aaa_tenant_resolver is not None:
+        tenant_id = await runtime.aaa_tenant_resolver(payload)
+    else:
+        tenant_id = await resolve_aaa_tenant_id(
+            payload,
+            session=session,
+            mac_hash_pepper=runtime.settings.mac_hash_pepper.get_secret_value(),
+            mac_hash_key_version=runtime.settings.mac_hash_key_version,
+        )
     if tenant_id is None:
         raise NotFoundError("Unable to resolve authoritative tenant for accounting event.")
 

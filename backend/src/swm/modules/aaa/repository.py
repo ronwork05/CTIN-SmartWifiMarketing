@@ -423,6 +423,47 @@ class SqlAlchemyAaaRepository:
             ) from exc
         return [_orm_to_session_record(row) for row in rows]
 
+    async def resolve_tenant_id_from_attributes(
+        self,
+        *,
+        attempt_id: UUID | None,
+        acct_session_id: str | None,
+        ap_mac_hash: str | None,
+    ) -> UUID | None:
+        """Resolve authoritative ``tenant_id`` from AAA identifiers (INV-2)."""
+        try:
+            if attempt_id is not None:
+                res = await self._session.execute(
+                    select(PortalAttempt.tenant_id).where(PortalAttempt.attempt_id == attempt_id)
+                )
+                tenant_id = res.scalar_one_or_none()
+                if tenant_id is not None:
+                    return tenant_id
+
+            if acct_session_id is not None:
+                res = await self._session.execute(
+                    select(NetworkSession.tenant_id)
+                    .where(NetworkSession.external_session_id == acct_session_id)
+                    .distinct()
+                )
+                tenants = list(res.scalars().all())
+                if len(tenants) == 1:
+                    return tenants[0]
+
+            if ap_mac_hash is not None:
+                res = await self._session.execute(
+                    select(AccessPoint.tenant_id)
+                    .where(AccessPoint.ap_mac_hash == ap_mac_hash)
+                    .distinct()
+                )
+                tenants = list(res.scalars().all())
+                if len(tenants) == 1:
+                    return tenants[0]
+        except SQLAlchemyError as exc:
+            raise FailClosedError("Database operation failed under fail-closed policy.") from exc
+
+        return None
+
 
 class InMemoryAaaRepository:
     """In-memory repository enforcing DB uniqueness, CHECKs, and transition rules for tests."""

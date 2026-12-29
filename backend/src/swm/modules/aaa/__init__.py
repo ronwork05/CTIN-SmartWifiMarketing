@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from swm.modules.aaa.errors import InvalidAccountingEventError, SessionConcurrencyError
-from swm.modules.aaa.ingest import AccountingIngest, AnalyticsEventEmitter
+from swm.modules.aaa.ingest import (
+    AccountingIngest,
+    AnalyticsEventEmitter,
+    resolve_aaa_tenant_id,
+)
 from swm.modules.aaa.repository import (
     AaaRepository,
     InMemoryAaaRepository,
@@ -44,4 +48,5 @@ __all__ = [
     "SqlAlchemyAaaRepository",
     "classify_observation_state",
     "normalize_accounting_event_type",
+    "resolve_aaa_tenant_id",
 ]

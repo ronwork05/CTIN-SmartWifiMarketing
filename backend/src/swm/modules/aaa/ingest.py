@@ -6,13 +6,15 @@ import hashlib
 import hmac
 import logging
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from typing import Any, Protocol
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from swm.core.crypto import hash_mac
+from swm.core.errors import FailClosedError
 from swm.core.time import ensure_utc, utc_now
 from swm.db.enums import (
     AccountingEventType,
@@ -36,12 +38,15 @@ from swm.modules.aaa.schemas import (
     ObservationThresholds,
     SessionReconciliationRecord,
     classify_observation_state,
+    extract_called_station_mac,
+    get_freeradius_attr,
 )
 from swm.modules.analytics import EventInput, EventRecordResult, scan_payload_for_pii
 
 __all__ = [
     "AccountingIngest",
     "AnalyticsEventEmitter",
+    "resolve_aaa_tenant_id",
 ]
 
 _logger = logging.getLogger("swm.modules.aaa.ingest")
@@ -629,3 +634,45 @@ class AccountingIngest:
             unknown_count=unknown_count,
             updated_session_ids=tuple(updated_ids),
         )
+
+
+async def resolve_aaa_tenant_id(
+    payload: Mapping[str, Any],
+    *,
+    session: AsyncSession | None,
+    mac_hash_pepper: str,
+    mac_hash_key_version: str = "v1",
+) -> UUID | None:
+    """Resolve authoritative ``tenant_id`` server-side from FreeRADIUS attributes (INV-2)."""
+    if session is None:
+        raise FailClosedError("Database session unavailable under fail-closed policy.")
+
+    attempt_id: UUID | None = None
+    raw_user = get_freeradius_attr(payload, "User-Name", "attempt_id")
+    if raw_user is not None and str(raw_user).strip():
+        try:
+            attempt_id = UUID(str(raw_user).strip())
+        except ValueError:
+            attempt_id = None
+
+    acct_session_id: str | None = None
+    raw_acct_sid = get_freeradius_attr(payload, "Acct-Session-Id")
+    if raw_acct_sid is not None and str(raw_acct_sid).strip():
+        acct_session_id = str(raw_acct_sid).strip()
+
+    ap_mac_hash: str | None = None
+    raw_called = get_freeradius_attr(payload, "Called-Station-Id")
+    if raw_called is not None and str(raw_called).strip():
+        try:
+            ap_mac: str | None = extract_called_station_mac(str(raw_called))
+        except ValueError:
+            ap_mac = None
+        if ap_mac is not None:
+            ap_mac_hash = hash_mac(ap_mac, mac_hash_pepper, key_version=mac_hash_key_version)
+
+    repo = SqlAlchemyAaaRepository(session)
+    return await repo.resolve_tenant_id_from_attributes(
+        attempt_id=attempt_id,
+        acct_session_id=acct_session_id,
+        ap_mac_hash=ap_mac_hash,
+    )

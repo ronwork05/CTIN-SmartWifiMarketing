@@ -12,17 +12,14 @@ from uuid import UUID
 import jinja2
 from fastapi import Depends, Request
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from swm.adapters.registry import AdapterRegistry, build_default_registry
 from swm.config import Settings, contains_disallowed_secret_marker
-from swm.core.crypto import hash_mac
 from swm.core.errors import FailClosedError, SwmError
-from swm.db.models import AccessPoint, NetworkSession, PortalAttempt
+from swm.db.models import NetworkSession
 from swm.modules.aaa import AccountingIngest
-from swm.modules.aaa.schemas import extract_called_station_mac, get_freeradius_attr
 from swm.modules.analytics import EventIngest
 from swm.modules.cms import CampaignResolver, SqlAlchemyCampaignRepository
 from swm.modules.delivery import (
@@ -237,70 +234,6 @@ async def lookup_attempt_by_id(
     return await SqlAlchemyDeliveryRepository(session).get_attempt(attempt_id)
 
 
-async def resolve_aaa_tenant_id(
-    payload: Mapping[str, Any],
-    *,
-    runtime: AppRuntime,
-    session: AsyncSession | None,
-) -> UUID | None:
-    """Resolve authoritative ``tenant_id`` server-side from FreeRADIUS attributes (INV-2)."""
-    if runtime.aaa_tenant_resolver is not None:
-        return await runtime.aaa_tenant_resolver(payload)
-    if session is None:
-        raise FailClosedError("Database session unavailable under fail-closed policy.")
-
-    try:
-        raw_user = get_freeradius_attr(payload, "User-Name", "attempt_id")
-        if raw_user is not None and str(raw_user).strip():
-            try:
-                attempt_uuid = UUID(str(raw_user).strip())
-            except ValueError:
-                attempt_uuid = None
-            if attempt_uuid is not None:
-                res = await session.execute(
-                    select(PortalAttempt.tenant_id).where(PortalAttempt.attempt_id == attempt_uuid)
-                )
-                tenant_id = res.scalar_one_or_none()
-                if tenant_id is not None:
-                    return tenant_id
-
-        raw_acct_sid = get_freeradius_attr(payload, "Acct-Session-Id")
-        if raw_acct_sid is not None and str(raw_acct_sid).strip():
-            res = await session.execute(
-                select(NetworkSession.tenant_id)
-                .where(NetworkSession.external_session_id == str(raw_acct_sid).strip())
-                .distinct()
-            )
-            tenants = list(res.scalars().all())
-            if len(tenants) == 1:
-                return tenants[0]
-
-        raw_called = get_freeradius_attr(payload, "Called-Station-Id")
-        if raw_called is not None and str(raw_called).strip():
-            try:
-                ap_mac: str | None = extract_called_station_mac(str(raw_called))
-            except ValueError:
-                ap_mac = None
-            if ap_mac is not None:
-                ap_mac_hash = hash_mac(
-                    ap_mac,
-                    runtime.settings.mac_hash_pepper.get_secret_value(),
-                    key_version=runtime.settings.mac_hash_key_version,
-                )
-                res = await session.execute(
-                    select(AccessPoint.tenant_id)
-                    .where(AccessPoint.ap_mac_hash == ap_mac_hash)
-                    .distinct()
-                )
-                tenants = list(res.scalars().all())
-                if len(tenants) == 1:
-                    return tenants[0]
-    except SQLAlchemyError as exc:
-        raise FailClosedError("Database operation failed under fail-closed policy.") from exc
-
-    return None
-
-
 __all__ = [
     "AaaIngestProvider",
     "AaaTenantResolver",
@@ -317,7 +250,6 @@ __all__ = [
     "get_portal_service",
     "get_runtime",
     "lookup_attempt_by_id",
-    "resolve_aaa_tenant_id",
     "resolve_internal_aaa_token",
     "resolve_portal_rate_limit",
 ]

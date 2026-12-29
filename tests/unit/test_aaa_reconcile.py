@@ -42,6 +42,7 @@ from swm.modules.aaa import (
     SessionConcurrencyError,
     SessionReconciliationRecord,
     SqlAlchemyAaaRepository,
+    resolve_aaa_tenant_id,
 )
 from swm.modules.aaa.repository import _orm_to_reconciliation_record
 from swm.modules.analytics import (
@@ -1193,3 +1194,95 @@ async def test_long_correlation_key_source_event_id_and_pii_safe_acct_session_id
     assert len(events) == 2
     assert all("acct_session_id_sha256" in ev.payload for ev in events)
     assert all("acct_session_id" not in ev.payload for ev in events)
+
+
+class _StubScalarResult:
+    def __init__(self, values: list[Any]) -> None:
+        self._values = values
+
+    def scalar_one_or_none(self) -> Any:
+        return self._values[0] if len(self._values) == 1 else None
+
+    def scalars(self) -> _StubScalarResult:
+        return self
+
+    def all(self) -> list[Any]:
+        return list(self._values)
+
+
+class _StubTenantSession:
+    def __init__(self, results: list[list[Any] | Exception]) -> None:
+        self._results = list(results)
+
+    async def execute(self, _stmt: Any) -> _StubScalarResult:
+        nxt = self._results.pop(0)
+        if isinstance(nxt, Exception):
+            raise nxt
+        return _StubScalarResult(nxt)
+
+
+@pytest.mark.asyncio
+async def test_resolve_aaa_tenant_id_fail_closed_and_lookup_order() -> None:
+    # Missing session fails closed
+    with pytest.raises(FailClosedError):
+        await resolve_aaa_tenant_id({}, session=None, mac_hash_pepper=_SALT)
+
+    # DB error fails closed
+    err_session: Any = _StubTenantSession([OperationalError("SELECT 1", {}, Exception("db down"))])
+    with pytest.raises(FailClosedError):
+        await resolve_aaa_tenant_id(
+            {"User-Name": str(uuid.uuid4())},
+            session=err_session,
+            mac_hash_pepper=_SALT,
+        )
+
+    # Valid User-Name UUID resolves immediately
+    user_session: Any = _StubTenantSession([[_TENANT_A]])
+    assert (
+        await resolve_aaa_tenant_id(
+            {"User-Name": str(uuid.uuid4())},
+            session=user_session,
+            mac_hash_pepper=_SALT,
+        )
+        == _TENANT_A
+    )
+
+    # Valid Acct-Session-Id resolves when unique; ambiguous multi-tenant returns None
+    acct_ok: Any = _StubTenantSession([[_TENANT_B]])
+    assert (
+        await resolve_aaa_tenant_id(
+            {"Acct-Session-Id": "acct-uniq-1"},
+            session=acct_ok,
+            mac_hash_pepper=_SALT,
+        )
+        == _TENANT_B
+    )
+    acct_ambig: Any = _StubTenantSession([[_TENANT_A, _TENANT_B]])
+    assert (
+        await resolve_aaa_tenant_id(
+            {"Acct-Session-Id": "acct-shared"},
+            session=acct_ambig,
+            mac_hash_pepper=_SALT,
+        )
+        is None
+    )
+
+    # Valid Called-Station-Id resolves via hashed AP MAC; ambiguous returns None
+    called_ok: Any = _StubTenantSession([[_TENANT_A]])
+    assert (
+        await resolve_aaa_tenant_id(
+            {"Called-Station-Id": "02-AA-BB-CC-DD-EE:CTIN-Lab"},
+            session=called_ok,
+            mac_hash_pepper=_SALT,
+        )
+        == _TENANT_A
+    )
+    called_ambig: Any = _StubTenantSession([[_TENANT_A, _TENANT_B]])
+    assert (
+        await resolve_aaa_tenant_id(
+            {"Called-Station-Id": "02-AA-BB-CC-DD-EE:CTIN-Lab"},
+            session=called_ambig,
+            mac_hash_pepper=_SALT,
+        )
+        is None
+    )
