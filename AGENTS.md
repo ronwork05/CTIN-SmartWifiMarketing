@@ -38,13 +38,13 @@ Only one designated role owns writes for each surface at a time; cross-surface e
   - `agency-security-architect` — `INV-2` threat modeling, trust boundaries, and security architecture reviews.
   - `agency-privacy-engineer` — `INV-4` PII classification, consent enforcement, retention, and redaction controls.
   - `agency-database-optimizer` — PostgreSQL 16 schema indexing, query plans, and Alembic migration performance.
-- **Deferred Extended Surfaces (Option 1 — strictly segregated when enabled):**
+- **Active Extended Surfaces (installed — strictly segregated):**
   - `Network Engineer` (network / AP22 / VLAN / ACL / RADIUS config) ≠ `SRE` (VM / container / Docker Compose / backup & rollback) ≠ `Data Engineer` (DB / ETL / analytics pipeline) ≠ `Frontend Developer` (UI code: Portal SSR / Next.js Admin UI).
   - `API Tester` owns automated API/contract/fail-closed tests; `UX Architect` owns UX flows/specs only.
 
 ### 4.2 Reviewer vs Executor Separation
 
-- `Code Reviewer` and `Evidence Collector` (when enabled) are strictly read-only reviewers/packagers.
+- `Code Reviewer` and `Evidence Collector` are strictly read-only reviewers/packagers.
 - Reviewers audit diffs, verify evidence, and package checklists; they NEVER execute merges, tags, pushes, or sign off on behalf of PO in `Planning/06-lab-test-matrix-and-acceptance.md` §6.1 (or §6.2/§6.3).
 
 ## 5. PO Sign-off Gate
