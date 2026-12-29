@@ -7,8 +7,6 @@
 {% set _decline_label = decline_label if decline_label is defined and decline_label else 'Từ chối' %}
 {% set _raw_action = (decision_action | string | trim) if decision_action is defined and decision_action else '/portal/decision' %}
 {% set _decision_action = _raw_action if (_raw_action.startswith('/') and not _raw_action.startswith('//') and not _raw_action.startswith('/\\')) else '/portal/decision' %}
-{% set _raw_browser_url = ((open_in_browser_url | string | trim) if open_in_browser_url is defined and open_in_browser_url else ((portal_url | string | trim) if portal_url is defined and portal_url else '')) %}
-{% set _safe_browser_url = _raw_browser_url if (_raw_browser_url.startswith('/') and not _raw_browser_url.startswith('//') and not _raw_browser_url.startswith('/\\')) else '' %}
 
 {% block title %}{{ _welcome_title }} — CTIN Smart WiFi{% endblock %}
 
@@ -46,10 +44,5 @@
     <p class="helper-text">
       Nếu cửa sổ đăng nhập WiFi trên thiết bị bị hạn chế hoặc không phản hồi, hãy mở trang này bằng trình duyệt (Safari, Chrome hoặc Edge).
     </p>
-    {% if _safe_browser_url %}
-    <a href="{{ _safe_browser_url }}" class="btn btn-link" target="_blank" rel="noopener noreferrer">
-      Mở bằng trình duyệt
-    </a>
-    {% endif %}
   </section>
 {% endblock %}

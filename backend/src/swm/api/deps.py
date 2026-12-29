@@ -45,7 +45,13 @@ def create_portal_templates() -> Jinja2Templates:
     """Create Jinja2Templates pointed at ``swm/templates/portal`` with autoescape enabled."""
     env = jinja2.Environment(
         loader=jinja2.FileSystemLoader(str(_TEMPLATES_DIR)),
-        autoescape=jinja2.select_autoescape(["html", "xml"]),
+        autoescape=jinja2.select_autoescape(
+            enabled_extensions=("html", "htm", "xml"),
+            default_for_string=True,
+            default=True,
+        ),
+        trim_blocks=True,
+        lstrip_blocks=True,
     )
     return Jinja2Templates(env=env)
 

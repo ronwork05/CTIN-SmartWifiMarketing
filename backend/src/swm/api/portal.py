@@ -170,6 +170,12 @@ def _wants_json_response(request: Request) -> bool:
     return accept.startswith("application/json")
 
 
+@router.head("/portal", include_in_schema=False)
+async def portal_entry_head() -> Response:
+    """Reject HEAD probes on /portal so preflight requests never create phantom attempts."""
+    return Response(status_code=405, headers={"Allow": "GET"})
+
+
 @router.get("/portal", response_class=HTMLResponse, summary="Captive Portal entry (SSR)")
 async def portal_entry(
     request: Request,

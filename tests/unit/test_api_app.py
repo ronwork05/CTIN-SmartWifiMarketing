@@ -1020,3 +1020,11 @@ def test_portal_status_anti_enumeration_lazy_expiry_and_readyz_failures() -> Non
     ready_none = client.get("/readyz")
     assert ready_none.status_code == 503
     assert ready_none.json()["error"]["code"] == "FAIL_CLOSED"
+
+
+def test_portal_head_request_rejected_without_creating_attempt() -> None:
+    h = _build_test_harness()
+    res = h["client"].head("/portal", params=_hpe_query())
+    assert res.status_code == 405
+    assert res.headers.get("allow") == "GET"
+    assert len(h["delivery_repo"]._attempts) == 0
