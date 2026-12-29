@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import io
+import logging
 import uuid
 from collections.abc import Sequence
 from pathlib import Path
@@ -251,34 +252,36 @@ async def test_get_by_entry_context_ignores_spoofed_authority_and_never_logs_raw
 
     stream = io.StringIO()
     configure_logging(level="INFO", service_name="swm-test", stream=stream)
+    try:
+        spoofed_tenant_id = "99999999-9999-4999-8999-999999999999"
+        spoofed_location_id = "88888888-8888-4888-8888-888888888888"
+        raw_client_mac = "AA:BB:CC:11:22:33"
 
-    spoofed_tenant_id = "99999999-9999-4999-8999-999999999999"
-    spoofed_location_id = "88888888-8888-4888-8888-888888888888"
-    raw_client_mac = "AA:BB:CC:11:22:33"
+        entry = EntryContext(
+            vendor_code=SEED_AP_VENDOR_CODE,
+            ap_identifier=SEED_AP_IDENTIFIER,
+            ssid="CTIN-Lab-DemoAdvanced",
+            client_mac=raw_client_mac,
+            client_ip="192.0.2.10",
+            vendor_context={
+                "tenant_id": spoofed_tenant_id,
+                "location_id": spoofed_location_id,
+                "allowed_grant_hosts": "evil.example.com",
+            },
+        )
 
-    entry = EntryContext(
-        vendor_code=SEED_AP_VENDOR_CODE,
-        ap_identifier=SEED_AP_IDENTIFIER,
-        ssid="CTIN-Lab-DemoAdvanced",
-        client_mac=raw_client_mac,
-        client_ip="192.0.2.10",
-        vendor_context={
-            "tenant_id": spoofed_tenant_id,
-            "location_id": spoofed_location_id,
-            "allowed_grant_hosts": "evil.example.com",
-        },
-    )
+        ctx = await registry.get_by_entry_context(entry)
+        assert ctx.tenant_id == SEED_TENANT_ID
+        assert ctx.location_id == SEED_LOCATION_ID
+        assert ctx.allowed_grant_hosts == ("captive-2022.aio.cloudauth.net",)
 
-    ctx = await registry.get_by_entry_context(entry)
-    assert ctx.tenant_id == SEED_TENANT_ID
-    assert ctx.location_id == SEED_LOCATION_ID
-    assert ctx.allowed_grant_hosts == ("captive-2022.aio.cloudauth.net",)
-
-    log_output = stream.getvalue()
-    assert "Ignored untrusted authority keys" in log_output
-    assert raw_client_mac not in log_output
-    assert spoofed_tenant_id not in log_output
-    assert "evil.example.com" not in log_output
+        log_output = stream.getvalue()
+        assert "Ignored untrusted authority keys" in log_output
+        assert raw_client_mac not in log_output
+        assert spoofed_tenant_id not in log_output
+        assert "evil.example.com" not in log_output
+    finally:
+        logging.getLogger("swm").handlers.clear()
 
 
 @pytest.mark.asyncio

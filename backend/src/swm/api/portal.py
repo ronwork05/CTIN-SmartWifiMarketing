@@ -265,7 +265,6 @@ async def portal_decision(
     if grant_action is None:
         raise FailClosedError("Grant action unavailable under fail-closed policy.")
 
-    request.state.csp_form_action_origin = f"https://{grant_action.target.host}"
     if _wants_json_response(request):
         return JSONResponse(
             status_code=200,
@@ -283,6 +282,7 @@ async def portal_decision(
             },
         )
 
+    request.state.csp_form_action_origin = f"https://{grant_action.target.host}"
     return runtime.templates.TemplateResponse(
         request,
         "cp1_grant_post.html",
@@ -312,8 +312,11 @@ async def portal_event(
 ) -> PortalClientEventResponse:
     """Authenticate client beacon via attempt token, derive tenant server-side, and dedupe."""
     attempt = await lookup_attempt_by_id(body.attempt_id, runtime=runtime, session=session)
-    if attempt is None or not constant_time_equals(
-        attempt.token_hash, hash_token(body.attempt_token)
+    normalized_token = body.attempt_token.strip()
+    if (
+        attempt is None
+        or not normalized_token
+        or not constant_time_equals(attempt.token_hash, hash_token(normalized_token))
     ):
         raise ForbiddenError("Invalid portal attempt credentials.")
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import io
 import json
-import os
+import logging
 import re
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
@@ -278,54 +278,56 @@ def test_masking_helpers() -> None:
 def test_utc_json_logging_context_and_redaction() -> None:
     stream = io.StringIO()
     logger = configure_logging(level="INFO", service_name="swm-test", stream=stream)
-
-    tokens = bind_log_context(request_id="req-abc-123", correlation_id="corr-xyz-999")
     try:
-        logger.info(
-            "Entry from mac=AA:BB:CC:11:22:33 phone=0901234567 email=user@demo.test "
-            "Authorization=Bearer super-secret-jwt-token password=my-secret-pass",
-            extra={
-                "client_mac": "AA:BB:CC:11:22:33",
-                "client_mac_hash": "v1:deadbeef123456",
-                "token_hash": "abcdef9876543210",
-                "phone": "+84901234567",
-                "nested": {
-                    "api_key": "secret-key-value",
-                    "ap_mac_hash": "v1:cafebabe",
+        tokens = bind_log_context(request_id="req-abc-123", correlation_id="corr-xyz-999")
+        try:
+            logger.info(
+                "Entry from mac=AA:BB:CC:11:22:33 phone=0901234567 email=user@demo.test "
+                "Authorization=Bearer super-secret-jwt-token password=my-secret-pass",
+                extra={
+                    "client_mac": "AA:BB:CC:11:22:33",
+                    "client_mac_hash": "v1:deadbeef123456",
+                    "token_hash": "abcdef9876543210",
+                    "phone": "+84901234567",
+                    "nested": {
+                        "api_key": "secret-key-value",
+                        "ap_mac_hash": "v1:cafebabe",
+                    },
                 },
-            },
-        )
+            )
+        finally:
+            reset_log_context(tokens)
+
+        raw_line = stream.getvalue().strip()
+        record = json.loads(raw_line)
+
+        assert record["timestamp"].endswith("Z")
+        assert record["level"] == "INFO"
+        assert record["service"] == "swm-test"
+        assert record["request_id"] == "req-abc-123"
+        assert record["correlation_id"] == "corr-xyz-999"
+
+        # Sensitive values must never appear in plaintext anywhere in the emitted JSON line
+        for forbidden in (
+            "AA:BB:CC:11:22:33",
+            "0901234567",
+            "+84901234567",
+            "user@demo.test",
+            "super-secret-jwt-token",
+            "my-secret-pass",
+            "secret-key-value",
+        ):
+            assert forbidden not in raw_line
+
+        # Safe hashed identifiers must remain intact for correlation & debugging
+        assert record["extra"]["client_mac"] == "[REDACTED]"
+        assert record["extra"]["phone"] == "[REDACTED]"
+        assert record["extra"]["client_mac_hash"] == "v1:deadbeef123456"
+        assert record["extra"]["token_hash"] == "abcdef9876543210"
+        assert record["extra"]["nested"]["api_key"] == "[REDACTED]"
+        assert record["extra"]["nested"]["ap_mac_hash"] == "v1:cafebabe"
     finally:
-        reset_log_context(tokens)
-
-    raw_line = stream.getvalue().strip()
-    record = json.loads(raw_line)
-
-    assert record["timestamp"].endswith("Z")
-    assert record["level"] == "INFO"
-    assert record["service"] == "swm-test"
-    assert record["request_id"] == "req-abc-123"
-    assert record["correlation_id"] == "corr-xyz-999"
-
-    # Sensitive values must never appear in plaintext anywhere in the emitted JSON line
-    for forbidden in (
-        "AA:BB:CC:11:22:33",
-        "0901234567",
-        "+84901234567",
-        "user@demo.test",
-        "super-secret-jwt-token",
-        "my-secret-pass",
-        "secret-key-value",
-    ):
-        assert forbidden not in raw_line
-
-    # Safe hashed identifiers must remain intact for correlation & debugging
-    assert record["extra"]["client_mac"] == "[REDACTED]"
-    assert record["extra"]["phone"] == "[REDACTED]"
-    assert record["extra"]["client_mac_hash"] == "v1:deadbeef123456"
-    assert record["extra"]["token_hash"] == "abcdef9876543210"
-    assert record["extra"]["nested"]["api_key"] == "[REDACTED]"
-    assert record["extra"]["nested"]["ap_mac_hash"] == "v1:cafebabe"
+        logging.getLogger("swm").handlers.clear()
 
 
 # ---------------------------------------------------------------------------
@@ -334,7 +336,7 @@ def test_utc_json_logging_context_and_redaction() -> None:
 
 
 def test_zero_vendor_branching_in_swm_core() -> None:
-    src_root = Path(os.path.dirname(__file__)).resolve().parents[1] / "backend" / "src" / "swm"
+    src_root = Path(__file__).resolve().parents[2] / "backend" / "src" / "swm"
     vendor_branch_re = re.compile(r"\bif\s+.*vendor\s*==")
     for py_file in src_root.rglob("*.py"):
         if "adapters" in py_file.parts:

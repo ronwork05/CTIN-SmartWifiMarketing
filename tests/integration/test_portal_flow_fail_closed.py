@@ -55,7 +55,6 @@ from swm.db.seed import (
     SEED_ACTIVATED_AT,
     SEED_AP22_ID,
     SEED_AP_IDENTIFIER,
-    SEED_AP_MAC_HASH,
     SEED_AP_VENDOR_CODE,
     SEED_DEFAULT_CAMPAIGN_ID,
     SEED_DEFAULT_REVISION_ID,
@@ -74,9 +73,9 @@ from swm.main import create_app
 from swm.modules.aaa import (
     AccountingIngest,
     InMemoryAaaRepository,
+    NetworkSessionRecord,
     SessionReconciliationRecord,
 )
-from swm.modules.aaa import NetworkSessionRecord as AaaNetworkSessionRecord
 from swm.modules.analytics import EventIngest, InMemoryAnalyticsEventRepository
 from swm.modules.cms import CampaignCandidateRecord, CampaignResolver
 from swm.modules.delivery import InMemoryDeliveryRepository, PortalService
@@ -344,7 +343,7 @@ def _seed_aaa_session_from_accept(
     now: datetime = harness["clock"]()
     harness["aaa_repo"].add_session(
         SessionReconciliationRecord(
-            session=AaaNetworkSessionRecord(
+            session=NetworkSessionRecord(
                 session_id=session_id,
                 tenant_id=SEED_TENANT_ID,
                 attempt_id=attempt_id,
@@ -951,7 +950,6 @@ def test_live_pg16_portal_flow_fail_closed_and_inv1() -> None:
                         {"a": uuid.UUID(attempt_id_str)},
                     )
                     assert sess_count == 1
-                    assert SEED_AP_MAC_HASH.startswith("v1:")
 
                 pending_status = await client.get(
                     f"/portal/status/{attempt_id_str}",

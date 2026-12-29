@@ -29,6 +29,8 @@ KEY_FIELDS: tuple[str, ...] = (
     "ap_mac_hash",
 )
 
+KEY_FIELDS_LOWER: frozenset[str] = frozenset(f.lower() for f in KEY_FIELDS)
+
 PRIMARY_KEY_NAMES: frozenset[str] = frozenset(
     {
         "correlation_key",
@@ -126,18 +128,50 @@ def _extract_str(row: Mapping[str, Any], field_names: Sequence[str]) -> str | No
 
 def _extract_keys(row: Mapping[str, Any]) -> dict[str, str]:
     keys: dict[str, str] = {}
+    fallback_correlation_id: str | None = None
     for raw_k, raw_v in row.items():
         k_str = str(raw_k).strip()
-        if k_str not in KEY_FIELDS and k_str.lower() not in {f.lower() for f in KEY_FIELDS}:
+        lowered = k_str.lower()
+        if lowered not in KEY_FIELDS_LOWER:
             continue
         if raw_v is None:
             continue
         val = str(raw_v).strip()
         if not val:
             continue
+        if lowered == "correlation_id":
+            if fallback_correlation_id is None:
+                fallback_correlation_id = val
+            continue
         canon = _canonical_key_name(k_str)
         keys.setdefault(canon, val)
+    if "correlation_key" not in keys and fallback_correlation_id is not None:
+        keys["correlation_key"] = fallback_correlation_id
     return keys
+
+
+def _load_json_array(text: str, path: Path) -> list[dict[str, Any]]:
+    data = json.loads(text)
+    if not isinstance(data, list) or not all(isinstance(item, dict) for item in data):
+        raise ValueError(f"JSON file must contain an array of objects: {path}")
+    if not data:
+        raise ValueError(f"JSON file contains no records: {path}")
+    return [dict(item) for item in data]
+
+
+def _load_jsonl_rows(text: str, path: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        item = json.loads(stripped)
+        if not isinstance(item, dict):
+            raise ValueError(f"JSONL line {line_no} in {path} is not a JSON object")
+        rows.append(dict(item))
+    if not rows:
+        raise ValueError(f"JSONL file contains no records: {path}")
+    return rows
 
 
 def _load_raw_rows(path: Path) -> list[dict[str, Any]]:
@@ -157,48 +191,15 @@ def _load_raw_rows(path: Path) -> list[dict[str, Any]]:
         return rows
 
     if suffix == ".json":
-        data = json.loads(text)
-        if not isinstance(data, list) or not all(isinstance(item, dict) for item in data):
-            raise ValueError(f"JSON file must contain an array of objects: {path}")
-        if not data:
-            raise ValueError(f"JSON file contains no records: {path}")
-        return [dict(item) for item in data]
+        return _load_json_array(text, path)
 
     if suffix in {".jsonl", ".ndjson"}:
-        rows_jsonl: list[dict[str, Any]] = []
-        for line_no, line in enumerate(text.splitlines(), start=1):
-            stripped = line.strip()
-            if not stripped:
-                continue
-            item = json.loads(stripped)
-            if not isinstance(item, dict):
-                raise ValueError(f"JSONL line {line_no} in {path} is not a JSON object")
-            rows_jsonl.append(dict(item))
-        if not rows_jsonl:
-            raise ValueError(f"JSONL file contains no records: {path}")
-        return rows_jsonl
+        return _load_jsonl_rows(text, path)
 
     # Fallback: auto-detect JSON array vs JSONL
     if text.startswith("["):
-        data_auto = json.loads(text)
-        if not isinstance(data_auto, list) or not all(isinstance(i, dict) for i in data_auto):
-            raise ValueError(f"unsupported JSON structure in {path}")
-        if not data_auto:
-            raise ValueError(f"JSON file contains no records: {path}")
-        return [dict(i) for i in data_auto]
-
-    auto_rows: list[dict[str, Any]] = []
-    for line_no, line in enumerate(text.splitlines(), start=1):
-        stripped = line.strip()
-        if not stripped:
-            continue
-        item = json.loads(stripped)
-        if not isinstance(item, dict):
-            raise ValueError(f"line {line_no} in {path} is not a JSON object")
-        auto_rows.append(dict(item))
-    if not auto_rows:
-        raise ValueError(f"input file contains no records: {path}")
-    return auto_rows
+        return _load_json_array(text, path)
+    return _load_jsonl_rows(text, path)
 
 
 def _parse_records(path: Path, source: str) -> tuple[list[LogRecord], list[Violation]]:
@@ -261,6 +262,8 @@ PRE_AAA_EVENT_TYPES: frozenset[str] = frozenset(
         "CLICK",
         "CONSENT_ACCEPTED",
         "CONSENT_DECLINED",
+        "FORM_SUBMITTED",
+        "LEAD_CAPTURED",
         "GRANT_INITIATED",
         "EXPIRED",
         "ERROR",

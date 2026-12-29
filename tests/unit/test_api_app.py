@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import base64
+import re
 import uuid
+from collections import deque
 from collections.abc import AsyncGenerator, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -11,13 +13,13 @@ from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from swm.adapters.hpe_instant_on import DEFAULT_ALLOWED_GRANT_HOSTS, HpeInstantOnAdapter
 from swm.adapters.registry import AdapterRegistry, build_default_registry
 from swm.api.deps import (
     AppRuntime,
     get_db_session,
-    get_runtime,
     resolve_internal_aaa_token,
     resolve_portal_rate_limit,
 )
@@ -26,7 +28,6 @@ from swm.config import AppEnv, Settings
 from swm.core.crypto import hash_mac
 from swm.core.errors import FailClosedError
 from swm.db.enums import (
-    AnalyticsEventType,
     ApStatus,
     CampaignRevisionStatus,
     CampaignStatus,
@@ -60,6 +61,7 @@ from swm.modules.aaa import (
     AccountingIngest,
     InMemoryAaaRepository,
     NetworkSessionRecord,
+    SessionConcurrencyError,
     SessionReconciliationRecord,
 )
 from swm.modules.analytics import EventIngest, InMemoryAnalyticsEventRepository
@@ -131,11 +133,11 @@ class _InMemoryCampaignRepo:
 def _make_dev_settings() -> Settings:
     return Settings(
         env=AppEnv.DEV,
-        database_url="postgresql+asyncpg://swm:pass@localhost:5432/swm_test",  # type: ignore[arg-type]
-        app_secret_key=_TEST_APP_SECRET,  # type: ignore[arg-type]
-        csrf_secret_key=_TEST_CSRF_SECRET,  # type: ignore[arg-type]
-        mac_hash_pepper=_TEST_MAC_PEPPER,  # type: ignore[arg-type]
-        pii_encryption_key=base64.urlsafe_b64encode(b"B" * 32).decode("ascii"),  # type: ignore[arg-type]
+        database_url=SecretStr("postgresql+asyncpg://swm:pass@localhost:5432/swm_test"),
+        app_secret_key=SecretStr(_TEST_APP_SECRET),
+        csrf_secret_key=SecretStr(_TEST_CSRF_SECRET),
+        mac_hash_pepper=SecretStr(_TEST_MAC_PEPPER),
+        pii_encryption_key=SecretStr(base64.urlsafe_b64encode(b"B" * 32).decode("ascii")),
         allow_mock_adapter=False,
     )
 
@@ -267,8 +269,6 @@ def _build_test_harness(
 
 
 def _extract_hidden_inputs(html: str) -> dict[str, str]:
-    import re
-
     fields: dict[str, str] = {}
     for match in re.finditer(
         r'<input[^>]*type="hidden"[^>]*name="([^"]+)"[^>]*value="([^"]*)"',
@@ -655,8 +655,16 @@ def test_rate_limit_evicts_buckets_bounded_memory() -> None:
         max_buckets=3,
         clock=lambda: now,
     )
+    mw._buckets["expired-ip"] = deque([10.0])
+    mw._buckets["ip-1"] = deque([80.0])
+    mw._buckets["ip-2"] = deque([85.0])
+    mw._buckets["ip-3"] = deque([90.0])
+    mw._buckets["ip-4"] = deque([95.0])
+
     mw._prune_buckets(now - 60.0)
-    assert len(mw._buckets) == 0
+    assert "expired-ip" not in mw._buckets
+    assert len(mw._buckets) <= 3
+    assert "ip-4" in mw._buckets
 
 
 @pytest.mark.asyncio
@@ -678,7 +686,7 @@ async def test_get_db_session_rolls_back_on_rollback_required_swm_error() -> Non
             _make_dev_settings(), manage_db_lifecycle=False
         ).state.runtime.templates,
         internal_aaa_token=_TEST_AAA_TOKEN,
-        session_factory=lambda: _FakeCtx(),  # type: ignore[arg-type, return-value]
+        session_factory=_FakeCtx,  # type: ignore[arg-type]
     )
 
     gen = get_db_session(runtime)
@@ -709,7 +717,7 @@ async def test_get_db_session_rolls_back_when_new_network_session_pending() -> N
         adapter_registry=build_default_registry(settings),
         templates=create_app(settings, manage_db_lifecycle=False).state.runtime.templates,
         internal_aaa_token=_TEST_AAA_TOKEN,
-        session_factory=lambda: _FakeCtx(),  # type: ignore[arg-type, return-value]
+        session_factory=_FakeCtx,  # type: ignore[arg-type]
     )
 
     gen = get_db_session(runtime)
@@ -724,10 +732,12 @@ async def test_get_db_session_rolls_back_when_new_network_session_pending() -> N
 def test_non_dev_internal_aaa_token_min_length_32() -> None:
     non_dev = Settings(
         env=AppEnv.LAB,
-        database_url="postgresql+asyncpg://swm:strong-lab-db-pass-9876543210@db:5432/swm",  # type: ignore[arg-type]
-        app_secret_key="lab-app-secret-key-at-least-32-chars-long-01",  # type: ignore[arg-type]
-        mac_hash_pepper="lab-mac-pepper-key-at-least-32-chars-long-02",  # type: ignore[arg-type]
-        pii_encryption_key=base64.urlsafe_b64encode(b"C" * 32).decode("ascii"),  # type: ignore[arg-type]
+        database_url=SecretStr(
+            "postgresql+asyncpg://swm:strong-lab-db-pass-9876543210@db:5432/swm"
+        ),
+        app_secret_key=SecretStr("lab-app-secret-key-at-least-32-chars-long-01"),
+        mac_hash_pepper=SecretStr("lab-mac-pepper-key-at-least-32-chars-long-02"),
+        pii_encryption_key=SecretStr(base64.urlsafe_b64encode(b"C" * 32).decode("ascii")),
         allow_mock_adapter=False,
     )
     with pytest.raises(ValueError, match="at least 32"):
@@ -737,8 +747,335 @@ def test_non_dev_internal_aaa_token_min_length_32() -> None:
     )
     assert len(token) >= 32
 
-    # Sanity check runtime accessor
     app = create_app(non_dev, internal_aaa_token=token, manage_db_lifecycle=False)
     assert isinstance(app.state.runtime, AppRuntime)
-    assert AnalyticsEventType.IMPRESSION.value == "IMPRESSION"
-    assert get_runtime is not None
+
+
+def test_internal_aaa_negative_replay_conflict_and_unresolved_tenant() -> None:
+    h = _build_test_harness()
+    client: TestClient = h["client"]
+    app = h["app"]
+    now = h["clock"]()
+
+    # /internal/aaa/auth-decision auth enforcement
+    body_auth = {
+        "attempt_id": str(uuid.uuid4()),
+        "decision": "ACCESS_REJECT",
+        "occurred_at": now.isoformat(),
+    }
+    assert client.post("/internal/aaa/auth-decision", json=body_auth).status_code == 401
+    assert (
+        client.post(
+            "/internal/aaa/auth-decision",
+            json=body_auth,
+            headers={"X-Internal-AAA-Token": "   "},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/internal/aaa/auth-decision",
+            json=body_auth,
+            headers={"X-Internal-AAA-Token": "wrong-token"},
+        ).status_code
+        == 403
+    )
+    # Unknown attempt -> 404
+    assert (
+        client.post(
+            "/internal/aaa/auth-decision",
+            json=body_auth,
+            headers={"X-Internal-AAA-Token": _TEST_AAA_TOKEN},
+        ).status_code
+        == 404
+    )
+    # extra="forbid" rejects client-supplied tenant_id -> 400
+    spoof_auth = client.post(
+        "/internal/aaa/auth-decision",
+        json={**body_auth, "tenant_id": str(SEED_TENANT_ID)},
+        headers={"X-Internal-AAA-Token": _TEST_AAA_TOKEN},
+    )
+    assert spoof_auth.status_code == 400
+    assert spoof_auth.json()["error"]["code"] == "VALIDATION"
+
+    # ACCESS_REJECT moves PENDING -> FAILED
+    entry = client.get("/portal", params=_hpe_query())
+    hidden = _extract_hidden_inputs(entry.text)
+    att_id = uuid.UUID(hidden["attempt_id"])
+    accept = client.post(
+        "/portal/decision",
+        json={
+            "attempt_id": hidden["attempt_id"],
+            "attempt_token": hidden["attempt_token"],
+            "csrf_token": hidden["csrf_token"],
+            "decision": "ACCEPT",
+        },
+        headers={"Accept": "application/json"},
+    )
+    assert accept.status_code == 200
+    # JSON response must NOT widen CSP form-action to grant host
+    assert "captive-2022.aio.cloudauth.net" not in accept.headers["content-security-policy"]
+
+    sess_id = uuid.UUID(accept.json()["session_id"])
+    h["aaa_repo"].add_session(
+        SessionReconciliationRecord(
+            session=NetworkSessionRecord(
+                session_id=sess_id,
+                tenant_id=SEED_TENANT_ID,
+                attempt_id=att_id,
+                ap_id=SEED_AP22_ID,
+                lifecycle_state=SessionLifecycleState.PENDING,
+                observation_state=SessionObservationState.UNKNOWN,
+                created_at=now,
+                updated_at=now,
+            ),
+            location_id=SEED_LOCATION_ID,
+            campaign_revision_id=SEED_DEFAULT_REVISION_ID,
+            correlation_id="corr-aaa-reject",
+        )
+    )
+    rej = client.post(
+        "/internal/aaa/auth-decision",
+        json={
+            "attempt_id": str(att_id),
+            "decision": "ACCESS_REJECT",
+            "occurred_at": now.isoformat(),
+            "reason": "pap_failed",
+        },
+        headers={"X-Internal-AAA-Token": _TEST_AAA_TOKEN},
+    )
+    assert rej.status_code == 200
+    assert rej.json()["lifecycle_state"] == "FAILED"
+
+    # /internal/aaa/accounting invalid payload -> 400
+    bad_acct = client.post(
+        "/internal/aaa/accounting",
+        json={"Acct-Status-Type": "BogusType"},
+        headers={"X-Internal-AAA-Token": _TEST_AAA_TOKEN},
+    )
+    assert bad_acct.status_code == 400
+    assert bad_acct.json()["error"]["code"] == "VALIDATION"
+
+    # Accounting duplicate replay -> deduplicated=True, session_updated=False
+    acct_payload = {
+        "Acct-Status-Type": "Start",
+        "Acct-Session-Id": "acct-replay-001",
+        "User-Name": str(att_id),
+        "Event-Timestamp": int(now.timestamp()),
+    }
+    first = client.post(
+        "/internal/aaa/accounting",
+        json=acct_payload,
+        headers={"X-Internal-AAA-Token": _TEST_AAA_TOKEN},
+    )
+    assert first.status_code == 200
+    replay = client.post(
+        "/internal/aaa/accounting",
+        json=acct_payload,
+        headers={"X-Internal-AAA-Token": _TEST_AAA_TOKEN},
+    )
+    assert replay.status_code == 200
+    assert replay.json()["deduplicated"] is True
+    assert replay.json()["session_updated"] is False
+
+    # Unresolved tenant -> 404
+    async def _no_tenant(_payload: Any) -> Any:
+        return None
+
+    app.state.runtime.aaa_tenant_resolver = _no_tenant
+    missing_tenant = client.post(
+        "/internal/aaa/accounting",
+        json=acct_payload,
+        headers={"X-Internal-AAA-Token": _TEST_AAA_TOKEN},
+    )
+    assert missing_tenant.status_code == 404
+    assert missing_tenant.json()["error"]["code"] == "NOT_FOUND"
+
+    # SessionConcurrencyError -> 409 CONFLICT
+    async def _restore_tenant(_payload: Any) -> Any:
+        return SEED_TENANT_ID
+
+    class _ConflictIngest:
+        async def handle(self, _event: Any) -> Any:
+            raise SessionConcurrencyError("row version mismatch")
+
+    app.state.runtime.aaa_tenant_resolver = _restore_tenant
+    app.state.runtime.aaa_ingest_provider = _ConflictIngest
+    conflict = client.post(
+        "/internal/aaa/accounting",
+        json=acct_payload,
+        headers={"X-Internal-AAA-Token": _TEST_AAA_TOKEN},
+    )
+    assert conflict.status_code == 409
+    assert conflict.json()["error"]["code"] == "CONFLICT"
+
+
+def test_portal_decision_csrf_malformed_and_event_abuse_contracts() -> None:
+    h = _build_test_harness()
+    client: TestClient = h["client"]
+
+    entry1 = client.get("/portal", params=_hpe_query())
+    hidden1 = _extract_hidden_inputs(entry1.text)
+    entry2 = client.get("/portal", params=_hpe_query())
+    hidden2 = _extract_hidden_inputs(entry2.text)
+
+    # Missing CSRF -> 400 VALIDATION; invalid/cross-attempt CSRF -> 403 FORBIDDEN
+    for bad_csrf, expected_status in (
+        ("", 400),
+        ("invalid.sig", 403),
+        (hidden2["csrf_token"], 403),
+    ):
+        res = client.post(
+            "/portal/decision",
+            json={
+                "attempt_id": hidden1["attempt_id"],
+                "attempt_token": hidden1["attempt_token"],
+                "csrf_token": bad_csrf,
+                "decision": "ACCEPT",
+            },
+            headers={"Accept": "application/json"},
+        )
+        assert res.status_code == expected_status
+
+    # Malformed JSON and non-object JSON -> 400
+    bad_json = client.post(
+        "/portal/decision",
+        content="{not-json",
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+    )
+    assert bad_json.status_code == 400
+    arr_json = client.post(
+        "/portal/decision",
+        json=["not", "an", "object"],
+        headers={"Accept": "application/json"},
+    )
+    assert arr_json.status_code == 400
+
+    # /portal/event negative contracts
+    bad_evt_type = client.post(
+        "/portal/event",
+        json={
+            "attempt_id": hidden1["attempt_id"],
+            "attempt_token": hidden1["attempt_token"],
+            "event_id": "evt-bad-type",
+            "event_type": "SESSION_ACTIVE",
+        },
+    )
+    assert bad_evt_type.status_code == 400
+    extra_tenant = client.post(
+        "/portal/event",
+        json={
+            "attempt_id": hidden1["attempt_id"],
+            "attempt_token": hidden1["attempt_token"],
+            "event_id": "evt-spoof-tenant",
+            "event_type": "CLICK",
+            "tenant_id": str(SEED_TENANT_ID),
+        },
+    )
+    assert extra_tenant.status_code == 400
+    wrong_tok = client.post(
+        "/portal/event",
+        json={
+            "attempt_id": hidden1["attempt_id"],
+            "attempt_token": "wrong-attempt-token",
+            "event_id": "evt-wrong-tok",
+            "event_type": "CLICK",
+        },
+    )
+    assert wrong_tok.status_code == 403
+
+    # Deeply nested JSON (> 32) is quarantined (202 QUARANTINED) without RecursionError
+    nested: dict[str, Any] = {"leaf": "ok"}
+    for _ in range(40):
+        nested = {"n": nested}
+    deep_res = client.post(
+        "/portal/event",
+        json={
+            "attempt_id": hidden1["attempt_id"],
+            "attempt_token": f" {hidden1['attempt_token']} ",
+            "event_id": "evt-deep-json",
+            "event_type": "CLICK",
+            "payload": nested,
+        },
+    )
+    assert deep_res.status_code == 202
+    assert deep_res.json()["status"] == "QUARANTINED"
+
+    # PII payload quarantined
+    pii_res = client.post(
+        "/portal/event",
+        json={
+            "attempt_id": hidden1["attempt_id"],
+            "attempt_token": hidden1["attempt_token"],
+            "event_id": "evt-pii",
+            "event_type": "CLICK",
+            "payload": {"note": "0901234567"},
+        },
+    )
+    assert pii_res.status_code == 202
+    assert pii_res.json()["status"] == "QUARANTINED"
+
+
+def test_portal_status_anti_enumeration_lazy_expiry_and_readyz_failures() -> None:
+    h = _build_test_harness()
+    client: TestClient = h["client"]
+
+    entry = client.get("/portal", params=_hpe_query())
+    hidden = _extract_hidden_inputs(entry.text)
+
+    # Anti-enumeration: unknown UUID and wrong token return identical error code/status/message
+    unknown = client.get(
+        f"/portal/status/{uuid.uuid4()}",
+        headers={"X-Attempt-Token": "some-token"},
+    )
+    wrong = client.get(
+        f"/portal/status/{hidden['attempt_id']}",
+        headers={"X-Attempt-Token": "wrong-token"},
+    )
+    assert unknown.status_code == 404
+    assert wrong.status_code == 404
+    assert unknown.json()["error"]["code"] == wrong.json()["error"]["code"]
+    assert unknown.json()["error"]["message"] == wrong.json()["error"]["message"]
+
+    # Whitespace token -> 401; malformed UUID -> 400
+    assert (
+        client.get(
+            f"/portal/status/{hidden['attempt_id']}",
+            headers={"X-Attempt-Token": "   "},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.get(
+            "/portal/status/not-a-uuid",
+            headers={"X-Attempt-Token": hidden["attempt_token"]},
+        ).status_code
+        == 400
+    )
+
+    # Lazy expiry transitions RENDERED -> EXPIRED
+    h["clock"].advance(seconds=301)
+    expired = client.get(
+        f"/portal/status/{hidden['attempt_id']}",
+        headers={"X-Attempt-Token": hidden["attempt_token"]},
+    )
+    assert expired.status_code == 200
+    assert expired.json()["attempt_status"] == "EXPIRED"
+    assert expired.json()["connected"] is False
+
+    # /readyz when db_health_check raises exception -> 503 FAIL_CLOSED without detail leak
+    async def _boom() -> bool:
+        raise RuntimeError("secret-db-password-leak")
+
+    h["app"].state.runtime.db_health_check = _boom
+    ready_err = client.get("/readyz")
+    assert ready_err.status_code == 503
+    assert ready_err.json()["error"]["code"] == "FAIL_CLOSED"
+    assert "secret-db-password-leak" not in ready_err.text
+
+    # /readyz when both db_health_check and engine are None -> 503 FAIL_CLOSED
+    h["app"].state.runtime.db_health_check = None
+    h["app"].state.runtime.engine = None
+    ready_none = client.get("/readyz")
+    assert ready_none.status_code == 503
+    assert ready_none.json()["error"]["code"] == "FAIL_CLOSED"

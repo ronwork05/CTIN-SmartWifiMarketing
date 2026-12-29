@@ -37,8 +37,7 @@ from swm.modules.aaa.schemas import (
     SessionReconciliationRecord,
     classify_observation_state,
 )
-from swm.modules.analytics.pii import scan_payload_for_pii
-from swm.modules.analytics.schemas import EventInput, EventRecordResult
+from swm.modules.analytics import EventInput, EventRecordResult, scan_payload_for_pii
 
 __all__ = [
     "AccountingIngest",

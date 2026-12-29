@@ -67,7 +67,6 @@ is_placeholder() {
 validate_ip_arg() {
     local flag="$1"
     local value="$2"
-    local expected_placeholder="$3"
 
     if [[ -z "${value}" ]]; then
         fail "${flag} requires a non-empty value"
@@ -75,10 +74,6 @@ validate_ip_arg() {
     if is_placeholder "${value}"; then
         if [[ "${DRY_RUN}" != "true" ]]; then
             fail "Placeholder ${value} for ${flag} is only allowed with --dry-run."
-        fi
-        if [[ "${value}" != "${expected_placeholder}" ]]; then
-            # Allow any angle-bracket placeholder only in dry-run mode.
-            return 0
         fi
         return 0
     fi
@@ -160,13 +155,13 @@ fi
 [[ -n "${LAB_IP}" ]] || fail "--lab-ip is required"
 [[ -n "${AP22_IP}" ]] || fail "--ap22-ip is required"
 
-validate_ip_arg "--lab-ip" "${LAB_IP}" "<lab-ip>"
-validate_ip_arg "--ap22-ip" "${AP22_IP}" "<ap22-mgmt-ip>"
+validate_ip_arg "--lab-ip" "${LAB_IP}"
+validate_ip_arg "--ap22-ip" "${AP22_IP}"
 if [[ -n "${LAN_TARGET}" ]]; then
-    validate_ip_arg "--lan-target" "${LAN_TARGET}" "<lan-probe-ip>"
+    validate_ip_arg "--lan-target" "${LAN_TARGET}"
 fi
 if [[ -n "${CORE_UPLINK}" ]]; then
-    validate_ip_arg "--core-uplink" "${CORE_UPLINK}" "<core-uplink>"
+    validate_ip_arg "--core-uplink" "${CORE_UPLINK}"
 fi
 if [[ -n "${PORTAL_DOMAIN}" && ! ( "${DRY_RUN}" == "true" && "${PORTAL_DOMAIN}" == "<portal-domain>" ) ]]; then
     if ! [[ "${PORTAL_DOMAIN}" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$ ]]; then

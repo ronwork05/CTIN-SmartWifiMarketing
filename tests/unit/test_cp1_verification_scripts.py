@@ -760,3 +760,61 @@ def test_verify_portal_url_bash_dry_run_and_fixtures(tmp_path: Path) -> None:
         check=False,
     )
     assert ok_fc.returncode == 0, ok_fc.stdout + ok_fc.stderr
+
+
+def test_reconcile_logs_prefers_correlation_key_and_allows_cp2_events(tmp_path: Path) -> None:
+    swm_file = tmp_path / "swm.jsonl"
+    ext_file = tmp_path / "ext.json"
+    swm_file.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "event_type": "FORM_SUBMITTED",
+                        "occurred_at": "2026-12-24T08:00:00Z",
+                        "correlation_id": "http-uuid-ignored",
+                        "correlation_key": "hpe_instant_on:ck-cp2-1",
+                    }
+                ),
+                json.dumps(
+                    {
+                        "event_type": "LEAD_CAPTURED",
+                        "occurred_at": "2026-12-24T08:00:01Z",
+                        "correlation_id": "http-uuid-ignored",
+                        "correlation_key": "hpe_instant_on:ck-cp2-1",
+                    }
+                ),
+                json.dumps(
+                    {
+                        "table": "network_sessions",
+                        "lifecycle_state": "ACTIVE",
+                        "started_at": "2026-12-24T08:00:02Z",
+                        "correlation_id": "http-uuid-shadow",
+                        "correlation_key": "hpe_instant_on:ck-auth-1",
+                    }
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    ext_file.write_text(
+        json.dumps(
+            [
+                {
+                    "event_type": "START",
+                    "occurred_at": "2026-12-24T08:00:03Z",
+                    "correlation_key": "hpe_instant_on:ck-auth-1",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    res = _run_py(
+        RECONCILE_SCRIPT, "--swm", str(swm_file), "--external", str(ext_file), "--format", "json"
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+    payload = json.loads(res.stdout)
+    assert payload["status"] == "PASS"
+    assert payload["matched_count"] == 1
+    assert payload["max_drift_seconds"] == 1.0

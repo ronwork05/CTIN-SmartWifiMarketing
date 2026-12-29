@@ -6,6 +6,7 @@ import ast
 import asyncio
 import io
 import json
+import logging
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
@@ -85,6 +86,7 @@ from swm.modules.cms import (
     DefaultCampaignMissingError,
 )
 from swm.modules.delivery import (
+    AtomicAttemptUpdateResult,
     AttemptExpiredError,
     AttemptNotFoundError,
     AttemptReplayError,
@@ -105,6 +107,7 @@ from swm.modules.nms import (
     ApBindingBundle,
     ApBindingInactiveError,
     ApBindingNotFoundError,
+    ApBindingSpoofError,
     ApRegistry,
     LocationRecord,
     TenantRecord,
@@ -895,40 +898,42 @@ async def test_sqlalchemy_initiate_grant_rejects_non_pending_session() -> None:
 async def test_no_raw_mac_ip_or_token_in_storage_logs_or_analytics() -> None:
     log_stream = io.StringIO()
     configure_logging(level="DEBUG", stream=log_stream)
+    try:
+        h = _build_harness()
+        service: PortalService = h["service"]
+        repo: InMemoryDeliveryRepository = h["repo"]
+        analytics_repo: InMemoryAnalyticsEventRepository = h["analytics_repo"]
 
-    h = _build_harness()
-    service: PortalService = h["service"]
-    repo: InMemoryDeliveryRepository = h["repo"]
-    analytics_repo: InMemoryAnalyticsEventRepository = h["analytics_repo"]
-
-    entry = await service.enter(_hpe_query(), {}, vendor_code=HPE_INSTANT_ON_VENDOR_CODE)
-    await service.decide(
-        PortalDecisionInput(
-            attempt_id=entry.attempt_id,
-            attempt_token=entry.attempt_token,
-            csrf_token=entry.csrf_token,
-            decision=PortalDecisionChoice.ACCEPT,
+        entry = await service.enter(_hpe_query(), {}, vendor_code=HPE_INSTANT_ON_VENDOR_CODE)
+        await service.decide(
+            PortalDecisionInput(
+                attempt_id=entry.attempt_id,
+                attempt_token=entry.attempt_token,
+                csrf_token=entry.csrf_token,
+                decision=PortalDecisionChoice.ACCEPT,
+            )
         )
-    )
 
-    attempt = await repo.get_attempt(entry.attempt_id)
-    assert attempt is not None
-    serialized_ctx = json.dumps(attempt.entry_vendor_context_redacted)
-    for sensitive in (
-        _SYNTHETIC_CLIENT_MAC,
-        _SYNTHETIC_AP_MAC,
-        _SYNTHETIC_CLIENT_IP,
-        entry.attempt_token,
-        entry.csrf_token,
-        "hotspot-detect.html",
-    ):
-        assert sensitive not in serialized_ctx
-        assert sensitive not in log_stream.getvalue()
-        for ev in analytics_repo.list_events(SEED_TENANT_ID):
-            assert sensitive not in json.dumps(ev.payload)
+        attempt = await repo.get_attempt(entry.attempt_id)
+        assert attempt is not None
+        serialized_ctx = json.dumps(attempt.entry_vendor_context_redacted)
+        for sensitive in (
+            _SYNTHETIC_CLIENT_MAC,
+            _SYNTHETIC_AP_MAC,
+            _SYNTHETIC_CLIENT_IP,
+            entry.attempt_token,
+            entry.csrf_token,
+            "hotspot-detect.html",
+        ):
+            assert sensitive not in serialized_ctx
+            assert sensitive not in log_stream.getvalue()
+            for ev in analytics_repo.list_events(SEED_TENANT_ID):
+                assert sensitive not in json.dumps(ev.payload)
 
-    assert entry.attempt_token not in repr(entry)
-    assert entry.csrf_token not in repr(entry)
+        assert entry.attempt_token not in repr(entry)
+        assert entry.csrf_token not in repr(entry)
+    finally:
+        logging.getLogger("swm").handlers.clear()
 
 
 def test_delivery_module_has_zero_vendor_branching_inv5() -> None:
@@ -949,8 +954,8 @@ def test_delivery_module_has_zero_vendor_branching_inv5() -> None:
         for node in ast.walk(tree):
             if isinstance(node, ast.If):
                 test_src = ast.unparse(node.test).lower()
-                assert (
-                    "vendor" not in test_src or "vendor_code" in test_src and "==" not in test_src
+                assert "vendor" not in test_src or (
+                    "vendor_code" in test_src and "==" not in test_src
                 ), f"Vendor branching detected in {py_file}: {test_src}"
 
 
@@ -988,15 +993,11 @@ async def test_clock_skew_expired_attempt_and_non_expired_replay_guard() -> None
             self, attempt_id: uuid.UUID, token_hash: str, now: datetime
         ) -> Any:
             _ = (attempt_id, token_hash, now)
-            from swm.modules.delivery import AtomicAttemptUpdateResult
-
             self.last_consent_rowcount = 0
             return AtomicAttemptUpdateResult(rowcount=0, attempt=None)
 
         async def atomic_mark_expired(self, attempt_id: uuid.UUID, now: datetime) -> Any:
             _ = now
-            from swm.modules.delivery import AtomicAttemptUpdateResult
-
             if not self._db_reports_expired:
                 return AtomicAttemptUpdateResult(rowcount=0, attempt=None)
             existing = self._attempts[attempt_id]
@@ -1047,8 +1048,6 @@ async def test_clock_skew_expired_attempt_and_non_expired_replay_guard() -> None
 
 @pytest.mark.asyncio
 async def test_decline_branch_checks_ap_ownership_and_wraps_analytics_error() -> None:
-    from swm.modules.nms import ApBindingSpoofError
-
     h = _build_harness()
     service: PortalService = h["service"]
     ap_repo: _InMemoryApRepo = h["ap_repo"]

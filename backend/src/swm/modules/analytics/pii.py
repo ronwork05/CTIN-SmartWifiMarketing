@@ -20,6 +20,7 @@ _REDACTED_MAC = "[REDACTED_MAC]"
 _REDACTED_PHONE = "[REDACTED_PHONE]"
 _REDACTED_KEY = "[REDACTED_KEY]"
 _UUID_PLACEHOLDER = "<UUID>"
+_MAX_SCAN_DEPTH = 32
 
 _SAFE_KEY_NAMES: frozenset[str] = frozenset(
     {
@@ -263,7 +264,18 @@ def _scan_value(
     path: str,
     forbid_form_keys: bool,
     findings: list[PiiFinding],
+    depth: int = 0,
 ) -> None:
+    if depth > _MAX_SCAN_DEPTH:
+        findings.append(
+            PiiFinding(
+                category="max_depth_exceeded",
+                path=path or "$",
+                reason="Payload nesting depth exceeded maximum allowed limit.",
+            )
+        )
+        return
+
     if isinstance(value, Mapping):
         for raw_key, nested_val in value.items():
             key_str = str(raw_key)
@@ -295,6 +307,7 @@ def _scan_value(
                 path=child_path,
                 forbid_form_keys=forbid_form_keys,
                 findings=findings,
+                depth=depth + 1,
             )
         return
 
@@ -305,6 +318,7 @@ def _scan_value(
                 path=f"{path}[{idx}]",
                 forbid_form_keys=forbid_form_keys,
                 findings=findings,
+                depth=depth + 1,
             )
         return
 
