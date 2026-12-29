@@ -30,6 +30,34 @@ for val in "$LAB_IP" "$AP22_MGMT_IP" "$MGMT_SUBNET"; do
   fi
 done
 
+is_ipv4_or_cidr() {
+  local candidate="$1"
+  local ip="${candidate%%/*}"
+  local prefix=""
+  if [[ "$candidate" == */* ]]; then
+    prefix="${candidate#*/}"
+    [[ "$prefix" =~ ^[0-9]+$ ]] && (( 10#${prefix} >= 1 && 10#${prefix} <= 32 )) || return 1
+  fi
+  [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
+  local IFS='.'
+  local o1 o2 o3 o4
+  read -r o1 o2 o3 o4 <<< "$ip"
+  local oct
+  for oct in "$o1" "$o2" "$o3" "$o4"; do
+    (( 10#${oct} >= 0 && 10#${oct} <= 255 )) || return 1
+  done
+  return 0
+}
+
+for pair in "LAB_IP=${LAB_IP}" "AP22_MGMT_IP=${AP22_MGMT_IP}" "MGMT_SUBNET=${MGMT_SUBNET}"; do
+  var_name="${pair%%=*}"
+  var_val="${pair#*=}"
+  if ! is_ipv4_or_cidr "$var_val"; then
+    echo "ERROR: ${var_name} khong phai IPv4/CIDR hop le (${var_val})." >&2
+    exit 1
+  fi
+done
+
 echo "[1/6] Thiet lap chinh sach mac dinh Fail-Closed..."
 sudo ufw --force reset
 sudo ufw default deny incoming
@@ -67,7 +95,10 @@ chain `INPUT` cua UFW doi voi cac cong publish trong `infra/docker-compose.yml`
 (`443/tcp`, `1812/udp`, `1813/udp`).
 De giu Fail-Closed tuyet doi sau khi cai Docker Engine:
 1. Dat `NGINX_BIND_ADDRESS=<lab-ip>` va `RADIUS_BIND_ADDRESS=<lab-ip>` trong `infra/.env` (ngoai repo).
-2. Them rule chan `DOCKER-USER` trong `/etc/ufw/after.rules` (hoac systemd unit):
-   - Chi cho phep `UDP 1812/1813` tu `<ap22-mgmt-ip>` -> `RETURN`
-   - `DROP` moi goi `UDP 1812/1813` tu nguon khac toi container FreeRADIUS.
+2. Them rule chan `DOCKER-USER` trong `/etc/ufw/after.rules` (hoac systemd unit), thay placeholder truoc khi ap dung:
+   -A DOCKER-USER -s <ap22-mgmt-ip> -p udp --dport 1812 -j RETURN
+   -A DOCKER-USER -s <ap22-mgmt-ip> -p udp --dport 1813 -j RETURN
+   -A DOCKER-USER -p udp --dport 1812 -j DROP
+   -A DOCKER-USER -p udp --dport 1813 -j DROP
+   -A DOCKER-USER -j RETURN
 EOF

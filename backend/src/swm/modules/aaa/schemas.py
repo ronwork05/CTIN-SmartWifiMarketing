@@ -152,9 +152,6 @@ def get_freeradius_attr(payload: Mapping[str, Any], *keys: str) -> Any:
     return None
 
 
-_get_freeradius_attr = get_freeradius_attr
-
-
 def _parse_freeradius_timestamp(raw: Any, fallback: datetime | None) -> datetime:
     unwrapped = _unwrap_freeradius_value(raw)
     if unwrapped is None or (isinstance(unwrapped, str) and not unwrapped.strip()):
@@ -209,9 +206,6 @@ def extract_called_station_mac(raw_called: str) -> str:
         except ValueError:
             pass
     return normalize_mac(candidate)
-
-
-_extract_called_station_mac = extract_called_station_mac
 
 
 def normalize_accounting_event_type(value: AccountingEventType | str) -> AccountingEventType:
@@ -307,12 +301,12 @@ class AccountingEventInput(BaseModel):
         Raw MACs (``Calling-Station-Id`` / ``Called-Station-Id``) are hashed in memory and raw
         IP attributes (``Framed-IP-Address``, ``NAS-IP-Address``) are ignored (INV-4).
         """
-        raw_status = _get_freeradius_attr(payload, "Acct-Status-Type", "event_type")
+        raw_status = get_freeradius_attr(payload, "Acct-Status-Type", "event_type")
         if raw_status is None:
             raise ValueError("Missing Acct-Status-Type in FreeRADIUS accounting payload.")
         event_type = normalize_accounting_event_type(str(raw_status))
 
-        raw_ts = _get_freeradius_attr(payload, "Event-Timestamp", "occurred_at")
+        raw_ts = get_freeradius_attr(payload, "Event-Timestamp", "occurred_at")
         has_explicit_ts = raw_ts is not None and not (
             isinstance(raw_ts, str) and not raw_ts.strip()
         )
@@ -321,13 +315,13 @@ class AccountingEventInput(BaseModel):
             fallback=received_at,
         )
 
-        raw_acct_session_id = _get_freeradius_attr(payload, "Acct-Session-Id")
+        raw_acct_session_id = get_freeradius_attr(payload, "Acct-Session-Id")
         acct_session_id = _strip_optional_str(
             str(raw_acct_session_id) if raw_acct_session_id is not None else None,
             "Acct-Session-Id",
             max_len=128,
         )
-        raw_acct_unique_id = _get_freeradius_attr(payload, "Acct-Unique-Session-Id")
+        raw_acct_unique_id = get_freeradius_attr(payload, "Acct-Unique-Session-Id")
         acct_unique_id = _strip_optional_str(
             str(raw_acct_unique_id) if raw_acct_unique_id is not None else None,
             "Acct-Unique-Session-Id",
@@ -335,14 +329,14 @@ class AccountingEventInput(BaseModel):
         )
 
         attempt_id: UUID | None = None
-        raw_user = _get_freeradius_attr(payload, "User-Name", "attempt_id")
+        raw_user = get_freeradius_attr(payload, "User-Name", "attempt_id")
         if raw_user is not None and str(raw_user).strip():
             try:
                 attempt_id = UUID(str(raw_user).strip())
             except ValueError:
                 attempt_id = None
 
-        raw_corr = _get_freeradius_attr(payload, "Correlation-Key", "correlation_key")
+        raw_corr = get_freeradius_attr(payload, "Correlation-Key", "correlation_key")
         correlation_key = _strip_optional_str(
             str(raw_corr) if raw_corr is not None else None,
             "correlation_key",
@@ -350,7 +344,7 @@ class AccountingEventInput(BaseModel):
         )
 
         client_mac_hash: str | None = None
-        raw_calling = _get_freeradius_attr(payload, "Calling-Station-Id")
+        raw_calling = get_freeradius_attr(payload, "Calling-Station-Id")
         if raw_calling is not None and str(raw_calling).strip():
             client_mac_hash = hash_mac(
                 str(raw_calling),
@@ -359,9 +353,9 @@ class AccountingEventInput(BaseModel):
             )
 
         ap_mac_hash: str | None = None
-        raw_called = _get_freeradius_attr(payload, "Called-Station-Id")
+        raw_called = get_freeradius_attr(payload, "Called-Station-Id")
         if raw_called is not None and str(raw_called).strip():
-            ap_mac = _extract_called_station_mac(str(raw_called))
+            ap_mac = extract_called_station_mac(str(raw_called))
             ap_mac_hash = hash_mac(
                 ap_mac,
                 mac_hash_salt,
@@ -369,37 +363,37 @@ class AccountingEventInput(BaseModel):
             )
 
         in_octets = _parse_optional_non_negative_int(
-            _get_freeradius_attr(payload, "Acct-Input-Octets"), "Acct-Input-Octets"
+            get_freeradius_attr(payload, "Acct-Input-Octets"), "Acct-Input-Octets"
         )
         in_giga = _parse_optional_non_negative_int(
-            _get_freeradius_attr(payload, "Acct-Input-Gigawords"), "Acct-Input-Gigawords"
+            get_freeradius_attr(payload, "Acct-Input-Gigawords"), "Acct-Input-Gigawords"
         )
         out_octets = _parse_optional_non_negative_int(
-            _get_freeradius_attr(payload, "Acct-Output-Octets"), "Acct-Output-Octets"
+            get_freeradius_attr(payload, "Acct-Output-Octets"), "Acct-Output-Octets"
         )
         out_giga = _parse_optional_non_negative_int(
-            _get_freeradius_attr(payload, "Acct-Output-Gigawords"), "Acct-Output-Gigawords"
+            get_freeradius_attr(payload, "Acct-Output-Gigawords"), "Acct-Output-Gigawords"
         )
         bytes_in = (in_giga or 0) * _GIGAWORD_MULTIPLIER + (in_octets or 0)
         bytes_out = (out_giga or 0) * _GIGAWORD_MULTIPLIER + (out_octets or 0)
 
         packets_in = _parse_optional_non_negative_int(
-            _get_freeradius_attr(payload, "Acct-Input-Packets"), "Acct-Input-Packets"
+            get_freeradius_attr(payload, "Acct-Input-Packets"), "Acct-Input-Packets"
         )
         packets_out = _parse_optional_non_negative_int(
-            _get_freeradius_attr(payload, "Acct-Output-Packets"), "Acct-Output-Packets"
+            get_freeradius_attr(payload, "Acct-Output-Packets"), "Acct-Output-Packets"
         )
         session_time_s = _parse_optional_non_negative_int(
-            _get_freeradius_attr(payload, "Acct-Session-Time"), "Acct-Session-Time"
+            get_freeradius_attr(payload, "Acct-Session-Time"), "Acct-Session-Time"
         )
-        raw_terminate = _get_freeradius_attr(payload, "Acct-Terminate-Cause")
+        raw_terminate = get_freeradius_attr(payload, "Acct-Terminate-Cause")
         terminate_cause = _strip_optional_str(
             str(raw_terminate) if raw_terminate is not None else None,
             "Acct-Terminate-Cause",
             max_len=64,
         )
 
-        raw_source_event_id = _get_freeradius_attr(payload, "source_event_id")
+        raw_source_event_id = get_freeradius_attr(payload, "source_event_id")
         if raw_source_event_id is not None and str(raw_source_event_id).strip():
             source_event_id = _strip_required_str(
                 str(raw_source_event_id), "source_event_id", max_len=160

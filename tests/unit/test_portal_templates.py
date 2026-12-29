@@ -167,7 +167,6 @@ def _default_context(template_name: str) -> dict[str, Any]:
             "attempt_id": "00000000-0000-4000-8000-000000000901",
             "attempt_token": "tok_test_128bit_random_value_0123456789",
             "csrf_token": "nonce123.sig456",
-            "open_in_browser_url": "/portal?open=1",
             "correlation_id": "corr-cp1-entry-001",
         }
     if template_name == "cp1_grant_post.html":
@@ -184,7 +183,6 @@ def _default_context(template_name: str) -> dict[str, Any]:
             "ssid": "CTIN-Lab-DemoBasic",
             "message_key": "portal.declined",
             "retry_allowed": True,
-            "retry_url": "/portal",
             "attempt_id": "00000000-0000-4000-8000-000000000901",
             "correlation_id": "corr-cp1-declined-001",
         }
@@ -292,8 +290,7 @@ def test_cp1_entry_template_renders_decision_form_tokens_and_cna_fallback() -> N
 
     decisions = {btn.get("value") for btn in inspector.buttons if btn.get("name") == "decision"}
     assert decisions == {"ACCEPT", "DECLINE"}
-
-    assert any(a.get("href") == "/portal?open=1" for a in inspector.anchors)
+    assert not inspector.anchors
 
 
 def test_cp1_grant_post_template_renders_https_form_and_rejects_non_https() -> None:
@@ -330,7 +327,7 @@ def test_cp1_grant_post_template_renders_https_form_and_rejects_non_https() -> N
         "",
     ):
         bad_html = env.get_template("cp1_grant_post.html").render(
-            grant_url=bad_url,
+            target={"url": bad_url},
             fields={"cmd": "authenticate"},
         )
         bad_inspector = _inspect_html(bad_html)
@@ -348,13 +345,7 @@ def test_cp1_declined_and_error_templates_render_fail_closed_info() -> None:
     declined_inspector = _inspect_html(declined_html)
     assert "Fail-Closed" in declined_html
     assert "portal.declined" in declined_html
-    assert any(a.get("href") == "/portal" for a in declined_inspector.anchors)
-
-    unsafe_declined_html = env.get_template("cp1_declined.html").render(
-        retry_allowed=True,
-        retry_url="javascript:alert(1)",
-    )
-    assert not _inspect_html(unsafe_declined_html).anchors
+    assert not declined_inspector.anchors
 
     error_html = env.get_template("cp1_error.html").render(
         error_code=ErrorCode.TOKEN_EXPIRED.value,
@@ -364,7 +355,7 @@ def test_cp1_declined_and_error_templates_render_fail_closed_info() -> None:
     )
     assert "TOKEN_EXPIRED" in error_html
     assert "403" in error_html
-    assert "corr-expired-001" in error_html
+    assert error_html.count("corr-expired-001") == 1
     assert "Fail-Closed" in error_html
 
 
@@ -389,12 +380,11 @@ def test_all_templates_escape_xss_payloads(payload: str) -> None:
             "attempt_token": payload,
             "csrf_token": payload,
             "decision_action": payload,
-            "open_in_browser_url": payload,
             "correlation_id": payload,
         },
         "cp1_grant_post.html": {
             "ssid": payload,
-            "grant_url": f"https://captive-2022.aio.cloudauth.net/login?q={payload}",
+            "target": {"url": f"https://captive-2022.aio.cloudauth.net/login?q={payload}"},
             "fields": {"user": payload, payload: payload},
             "submit_label": payload,
             "attempt_id": payload,
@@ -406,7 +396,6 @@ def test_all_templates_escape_xss_payloads(payload: str) -> None:
             "message": payload,
             "message_key": payload,
             "attempt_id": payload,
-            "retry_url": payload,
             "correlation_id": payload,
         },
         "cp1_error.html": {
@@ -460,20 +449,10 @@ def test_portal_url_guards_reject_backslash_external_and_malformed_urls() -> Non
     ):
         html = env.get_template("cp1_entry.html").render(
             decision_action=unsafe_url,
-            open_in_browser_url=unsafe_url,
         )
         insp = _inspect_html(html)
         assert insp.forms[0].get("action") == "/portal/decision"
         assert not insp.anchors
-
-    # cp1_declined.html: unsafe retry_url rejected, empty portal-actions omitted when absent
-    for unsafe_retry in (r"/\evil.com", "//evil.com", "https://evil.example/retry"):
-        declined_html = env.get_template("cp1_declined.html").render(
-            retry_allowed=True,
-            retry_url=unsafe_retry,
-        )
-        assert not _inspect_html(declined_html).anchors
-        assert 'class="portal-actions"' not in declined_html
 
     # cp1_grant_post.html: malformed/whitespace https URLs fail closed; HttpUrl object works
     for bad_https in (
@@ -482,7 +461,7 @@ def test_portal_url_guards_reject_backslash_external_and_malformed_urls() -> Non
         "https://\\evil.com",
         "https://a.test/x y",
     ):
-        grant_bad = env.get_template("cp1_grant_post.html").render(grant_url=bad_https)
+        grant_bad = env.get_template("cp1_grant_post.html").render(target={"url": bad_https})
         insp_bad = _inspect_html(grant_bad)
         assert not insp_bad.forms
         assert "Fail-Closed" in grant_bad
@@ -502,4 +481,29 @@ def test_portal_url_guards_reject_backslash_external_and_malformed_urls() -> Non
 def test_grant_autosubmit_js_uses_prototype_submit_and_non_empty_https_host() -> None:
     js_source = GRANT_JS_PATH.read_text(encoding="utf-8")
     assert "HTMLFormElement.prototype.submit.call(form)" in js_source
-    assert "action.length <= 8" in js_source
+    assert "action.length > 8" in js_source
+    assert "submitting" in js_source
+    assert "disabled" in js_source
+    assert "setTimeout" in js_source
+    assert "pageshow" in js_source
+
+
+def test_ui_wcag_and_fail_closed_html_hygiene() -> None:
+    from swm.api.deps import create_portal_templates
+
+    css_source = PORTAL_CSS_PATH.read_text(encoding="utf-8")
+    assert "color: #4b5563;" in css_source
+    assert ".btn-link" not in css_source
+
+    base_source = (TEMPLATE_DIR / "base.html").read_text(encoding="utf-8")
+    assert 'role="main"' not in base_source
+
+    fail_closed_html = (
+        Path(__file__).resolve().parents[2] / "infra" / "nginx" / "html" / "503-fail-closed.html"
+    ).read_text(encoding="utf-8")
+    assert '<meta name="referrer" content="no-referrer">' in fail_closed_html
+    assert '<meta http-equiv="Cache-Control" content="no-store">' in fail_closed_html
+
+    templates = create_portal_templates()
+    assert templates.env.trim_blocks is True
+    assert templates.env.lstrip_blocks is True

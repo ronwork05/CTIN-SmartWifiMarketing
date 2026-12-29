@@ -264,12 +264,3 @@ class InMemoryAuditLogRepository:
     def count(self) -> int:
         """Return number of appended audit entries."""
         return len(self._entries)
-
-    def list_entries(self, tenant_id: UUID | None = None) -> tuple[AuditLogRecord, ...]:
-        """Return immutable snapshot of appended audit entries."""
-        items = [
-            entry.model_copy(update={"detail": deepcopy(entry.detail)})
-            for entry in self._entries
-            if tenant_id is None or entry.tenant_id == tenant_id
-        ]
-        return tuple(items)

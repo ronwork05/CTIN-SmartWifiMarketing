@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 
@@ -28,7 +30,7 @@ async def healthz() -> HealthResponse:
 
 @router.get("/readyz", response_model=HealthResponse, summary="Readiness probe")
 async def readyz(
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
 ) -> HealthResponse:
     """Return 200 iff database connectivity succeeds; otherwise Fail-Closed 503."""
     if runtime.db_health_check is not None:

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import uuid
-from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy.exc import OperationalError
+from tests.conftest import InMemoryCampaignRepository
 
 from swm.core.errors import FailClosedError
 from swm.core.logging import configure_logging
@@ -55,26 +56,6 @@ LOC_OTHER = uuid.UUID("00000000-0000-4000-8000-000000000299")
 
 AP_ID = SEED_AP22_ID
 AP_OTHER = uuid.UUID("00000000-0000-4000-8000-000000000399")
-
-
-class InMemoryCampaignRepository:
-    """In-memory CampaignRepository test double."""
-
-    def __init__(
-        self,
-        candidates: Sequence[CampaignCandidateRecord] = (),
-        *,
-        error: Exception | None = None,
-    ) -> None:
-        self._candidates = list(candidates)
-        self._error = error
-
-    async def list_active_candidates(
-        self, tenant_id: uuid.UUID
-    ) -> Sequence[CampaignCandidateRecord]:
-        if self._error is not None:
-            raise self._error
-        return list(self._candidates)
 
 
 def _target(
@@ -285,27 +266,31 @@ async def test_activated_at_newer_wins_and_tie_breaks_by_campaign_id_with_warnin
     # Exact tie on priority, specificity, and activated_at -> lowest campaign_id wins + warning log
     stream = io.StringIO()
     configure_logging(level="INFO", service_name="swm-test", stream=stream)
+    try:
+        tie_time = datetime(2026, 12, 17, 4, 0, 0, tzinfo=UTC)
+        id_low = uuid.UUID("00000000-0000-4000-8000-000000000010")
+        id_high = uuid.UUID("00000000-0000-4000-8000-000000000020")
+        c_high = _candidate(
+            campaign_id=id_high, name="Tie High", priority=20, activated_at=tie_time
+        )
+        c_low = _candidate(campaign_id=id_low, name="Tie Low", priority=20, activated_at=tie_time)
 
-    tie_time = datetime(2026, 12, 17, 4, 0, 0, tzinfo=UTC)
-    id_low = uuid.UUID("00000000-0000-4000-8000-000000000010")
-    id_high = uuid.UUID("00000000-0000-4000-8000-000000000020")
-    c_high = _candidate(campaign_id=id_high, name="Tie High", priority=20, activated_at=tie_time)
-    c_low = _candidate(campaign_id=id_low, name="Tie Low", priority=20, activated_at=tie_time)
+        # Reverse input order to prove order-independence
+        res_tie = await CampaignResolver(InMemoryCampaignRepository([c_high, c_low])).resolve(
+            _target(), now=now
+        )
+        assert res_tie.campaign_id == id_low
+        assert res_tie.tie_detected is True
+        assert res_tie.tied_campaign_ids == (id_low, id_high)
 
-    # Reverse input order to prove order-independence
-    res_tie = await CampaignResolver(InMemoryCampaignRepository([c_high, c_low])).resolve(
-        _target(), now=now
-    )
-    assert res_tie.campaign_id == id_low
-    assert res_tie.tie_detected is True
-    assert res_tie.tied_campaign_ids == (id_low, id_high)
-
-    log_line = stream.getvalue().strip()
-    assert log_line
-    log_record = json.loads(log_line)
-    assert log_record["level"] == "WARNING"
-    assert "tie" in log_record["message"].lower()
-    assert log_record["extra"]["winner_campaign_id"] == str(id_low)
+        log_line = stream.getvalue().strip()
+        assert log_line
+        log_record = json.loads(log_line)
+        assert log_record["level"] == "WARNING"
+        assert "tie" in log_record["message"].lower()
+        assert log_record["extra"]["winner_campaign_id"] == str(id_low)
+    finally:
+        logging.getLogger("swm").handlers.clear()
 
 
 @pytest.mark.asyncio
@@ -402,7 +387,8 @@ async def test_missing_inactive_or_duplicate_default_campaign_fails_closed() -> 
     # Naive now rejected
     with pytest.raises(CampaignResolutionError):
         await CampaignResolver(InMemoryCampaignRepository([d1])).resolve(
-            _target(), now=datetime(2026, 12, 17, 8, 0, 0)
+            _target(),
+            now=datetime(2026, 12, 17, 8, 0, 0),  # noqa: DTZ001
         )
 
 
@@ -558,54 +544,61 @@ async def test_malformed_unrelated_regular_campaign_is_isolated_and_logged() -> 
     now = datetime(2026, 12, 17, 8, 0, 0, tzinfo=UTC)
     stream = io.StringIO()
     configure_logging(level="INFO", service_name="swm-test", stream=stream)
-
-    bad_scope = _candidate(name="BadScope", priority=99, target_scope={"scope": "UNKNOWN_SCOPE"})
-    bad_schedule = _candidate(
-        name="BadSchedule",
-        priority=98,
-        schedule_config={"timezone": "Mars/Olympus_Mons"},
-    )
-    bad_naive_ts = _candidate(
-        name="BadNaive",
-        priority=97,
-        activated_at=datetime(2026, 12, 17, 1, 0, 0),
-    )
-    valid_campaign = _candidate(name="ValidCampaign", priority=10)
-
-    resolved = await CampaignResolver(
-        InMemoryCampaignRepository(
-            [bad_scope, bad_schedule, bad_naive_ts, valid_campaign, _seed_default_candidate()]
+    try:
+        bad_scope = _candidate(
+            name="BadScope", priority=99, target_scope={"scope": "UNKNOWN_SCOPE"}
         )
-    ).resolve(_target(), now=now)
+        bad_schedule = _candidate(
+            name="BadSchedule",
+            priority=98,
+            schedule_config={"timezone": "Mars/Olympus_Mons"},
+        )
+        bad_naive_ts = _candidate(
+            name="BadNaive",
+            priority=97,
+            activated_at=datetime(2026, 12, 17, 1, 0, 0),  # noqa: DTZ001
+        )
+        valid_campaign = _candidate(name="ValidCampaign", priority=10)
 
-    assert resolved.campaign_id == valid_campaign.campaign_id
-    assert resolved.is_fallback is False
-    logs = [json.loads(line) for line in stream.getvalue().strip().splitlines() if line.strip()]
-    assert len(logs) == 3
-    assert all(entry["level"] == "ERROR" for entry in logs)
-
-    # Winning regular campaign with unsafe flow config still fails closed.
-    unsafe_winner = _candidate(
-        name="UnsafeWinner",
-        priority=50,
-        portal_flow_config={**SEED_PORTAL_FLOW_CONFIG, "redirect_after_connect": "http://bad.test"},
-    )
-    with pytest.raises(UnsafeCampaignConfigError):
-        await CampaignResolver(
-            InMemoryCampaignRepository([unsafe_winner, _seed_default_candidate()])
+        resolved = await CampaignResolver(
+            InMemoryCampaignRepository(
+                [bad_scope, bad_schedule, bad_naive_ts, valid_campaign, _seed_default_candidate()]
+            )
         ).resolve(_target(), now=now)
 
-    # Malformed Default Campaign still fails closed.
-    bad_default = _candidate(
-        name="BadDefault",
-        is_default=True,
-        priority=0,
-        schedule_config={"timezone": "Mars/Olympus_Mons"},
-    )
-    with pytest.raises(UnsafeCampaignConfigError):
-        await CampaignResolver(InMemoryCampaignRepository([bad_default])).resolve(
-            _target(), now=now
+        assert resolved.campaign_id == valid_campaign.campaign_id
+        assert resolved.is_fallback is False
+        logs = [json.loads(line) for line in stream.getvalue().strip().splitlines() if line.strip()]
+        assert len(logs) == 3
+        assert all(entry["level"] == "ERROR" for entry in logs)
+
+        # Winning regular campaign with unsafe flow config still fails closed.
+        unsafe_winner = _candidate(
+            name="UnsafeWinner",
+            priority=50,
+            portal_flow_config={
+                **SEED_PORTAL_FLOW_CONFIG,
+                "redirect_after_connect": "http://bad.test",
+            },
         )
+        with pytest.raises(UnsafeCampaignConfigError):
+            await CampaignResolver(
+                InMemoryCampaignRepository([unsafe_winner, _seed_default_candidate()])
+            ).resolve(_target(), now=now)
+
+        # Malformed Default Campaign still fails closed.
+        bad_default = _candidate(
+            name="BadDefault",
+            is_default=True,
+            priority=0,
+            schedule_config={"timezone": "Mars/Olympus_Mons"},
+        )
+        with pytest.raises(UnsafeCampaignConfigError):
+            await CampaignResolver(InMemoryCampaignRepository([bad_default])).resolve(
+                _target(), now=now
+            )
+    finally:
+        logging.getLogger("swm").handlers.clear()
 
 
 @pytest.mark.asyncio

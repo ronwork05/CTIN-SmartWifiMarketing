@@ -4,8 +4,6 @@
   {% set _raw_target_url = target.url | string | trim %}
 {% elif grant_action is defined and grant_action is not none and grant_action.target is defined and grant_action.target is not none and grant_action.target.url is defined and grant_action.target.url %}
   {% set _raw_target_url = grant_action.target.url | string | trim %}
-{% elif grant_url is defined and grant_url %}
-  {% set _raw_target_url = grant_url | string | trim %}
 {% endif %}
 {% set _is_valid_https_target = (
   _raw_target_url.startswith('https://')

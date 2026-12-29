@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import io
+import logging
 import uuid
 from collections.abc import Sequence
 from pathlib import Path
@@ -13,6 +14,7 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import OperationalError
+from tests.conftest import InMemoryApRepository
 
 from swm.adapters.base import EntryContext
 from swm.core.errors import FailClosedError
@@ -45,52 +47,6 @@ from swm.modules.nms import (
     UnsafeApConfigurationError,
     validate_allowed_grant_hosts,
 )
-
-
-class InMemoryApRepository:
-    """In-memory ApRepository test double."""
-
-    def __init__(
-        self,
-        *,
-        bundles: Sequence[ApBindingBundle] = (),
-        locations: Sequence[LocationRecord] = (),
-        error: Exception | None = None,
-    ) -> None:
-        self._bundles = list(bundles)
-        self._locations = {loc.location_id: loc for loc in locations}
-        self._error = error
-
-    async def find_by_vendor_and_identifier(
-        self, vendor_code: str, ap_identifier: str
-    ) -> Sequence[ApBindingBundle]:
-        if self._error is not None:
-            raise self._error
-        return [
-            b
-            for b in self._bundles
-            if b.access_point.vendor_code.lower() == vendor_code.lower()
-            and b.access_point.ap_identifier == ap_identifier
-        ]
-
-    async def get_location_ancestors(
-        self, tenant_id: uuid.UUID, location_id: uuid.UUID
-    ) -> Sequence[LocationRecord]:
-        if self._error is not None:
-            raise self._error
-        chain: list[LocationRecord] = []
-        visited: set[uuid.UUID] = set()
-        current_id: uuid.UUID | None = location_id
-        while current_id is not None:
-            if current_id in visited:
-                break
-            visited.add(current_id)
-            loc = self._locations.get(current_id)
-            if loc is None:
-                break
-            chain.append(loc)
-            current_id = loc.parent_id
-        return chain
 
 
 def _make_seed_bundle(
@@ -251,34 +207,36 @@ async def test_get_by_entry_context_ignores_spoofed_authority_and_never_logs_raw
 
     stream = io.StringIO()
     configure_logging(level="INFO", service_name="swm-test", stream=stream)
+    try:
+        spoofed_tenant_id = "99999999-9999-4999-8999-999999999999"
+        spoofed_location_id = "88888888-8888-4888-8888-888888888888"
+        raw_client_mac = "AA:BB:CC:11:22:33"
 
-    spoofed_tenant_id = "99999999-9999-4999-8999-999999999999"
-    spoofed_location_id = "88888888-8888-4888-8888-888888888888"
-    raw_client_mac = "AA:BB:CC:11:22:33"
+        entry = EntryContext(
+            vendor_code=SEED_AP_VENDOR_CODE,
+            ap_identifier=SEED_AP_IDENTIFIER,
+            ssid="CTIN-Lab-DemoAdvanced",
+            client_mac=raw_client_mac,
+            client_ip="192.0.2.10",
+            vendor_context={
+                "tenant_id": spoofed_tenant_id,
+                "location_id": spoofed_location_id,
+                "allowed_grant_hosts": "evil.example.com",
+            },
+        )
 
-    entry = EntryContext(
-        vendor_code=SEED_AP_VENDOR_CODE,
-        ap_identifier=SEED_AP_IDENTIFIER,
-        ssid="CTIN-Lab-DemoAdvanced",
-        client_mac=raw_client_mac,
-        client_ip="192.0.2.10",
-        vendor_context={
-            "tenant_id": spoofed_tenant_id,
-            "location_id": spoofed_location_id,
-            "allowed_grant_hosts": "evil.example.com",
-        },
-    )
+        ctx = await registry.get_by_entry_context(entry)
+        assert ctx.tenant_id == SEED_TENANT_ID
+        assert ctx.location_id == SEED_LOCATION_ID
+        assert ctx.allowed_grant_hosts == ("captive-2022.aio.cloudauth.net",)
 
-    ctx = await registry.get_by_entry_context(entry)
-    assert ctx.tenant_id == SEED_TENANT_ID
-    assert ctx.location_id == SEED_LOCATION_ID
-    assert ctx.allowed_grant_hosts == ("captive-2022.aio.cloudauth.net",)
-
-    log_output = stream.getvalue()
-    assert "Ignored untrusted authority keys" in log_output
-    assert raw_client_mac not in log_output
-    assert spoofed_tenant_id not in log_output
-    assert "evil.example.com" not in log_output
+        log_output = stream.getvalue()
+        assert "Ignored untrusted authority keys" in log_output
+        assert raw_client_mac not in log_output
+        assert spoofed_tenant_id not in log_output
+        assert "evil.example.com" not in log_output
+    finally:
+        logging.getLogger("swm").handlers.clear()
 
 
 @pytest.mark.asyncio

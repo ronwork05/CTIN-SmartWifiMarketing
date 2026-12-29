@@ -21,10 +21,6 @@ from swm.db.enums import (
 )
 
 
-def _ensure_utc_required(value: datetime) -> datetime:
-    return ensure_utc(value)
-
-
 def _ensure_utc_optional(value: datetime | None) -> datetime | None:
     if value is None:
         return None
@@ -70,7 +66,7 @@ class PortalAttemptRecord(BaseModel):
     @field_validator("expires_at", "created_at")
     @classmethod
     def _validate_required_utc(cls, value: datetime) -> datetime:
-        return _ensure_utc_required(value)
+        return ensure_utc(value)
 
     @field_validator("consented_at", "grant_initiated_at")
     @classmethod
@@ -136,7 +132,7 @@ class NetworkSessionRecord(BaseModel):
     @field_validator("created_at", "updated_at")
     @classmethod
     def _validate_required_utc(cls, value: datetime) -> datetime:
-        return _ensure_utc_required(value)
+        return ensure_utc(value)
 
     @field_validator("started_at", "ended_at", "last_observed_at")
     @classmethod
@@ -207,7 +203,7 @@ class PortalEntryResult(BaseModel):
     @field_validator("expires_at")
     @classmethod
     def _validate_expires_at(cls, value: datetime) -> datetime:
-        return _ensure_utc_required(value)
+        return ensure_utc(value)
 
 
 class PortalDecisionInput(BaseModel):
@@ -303,7 +299,7 @@ class PortalStatusResult(BaseModel):
     @field_validator("expires_at", "checked_at")
     @classmethod
     def _validate_required_utc(cls, value: datetime) -> datetime:
-        return _ensure_utc_required(value)
+        return ensure_utc(value)
 
     @field_validator("started_at", "ended_at", "last_observed_at")
     @classmethod

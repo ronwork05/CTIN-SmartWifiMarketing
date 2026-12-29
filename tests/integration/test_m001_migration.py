@@ -137,7 +137,7 @@ def test_utc_datetime_type_rejects_naive_and_normalizes_to_utc() -> None:
     utc_type = UTCDateTime()
     dialect = postgresql.dialect()  # type: ignore[no-untyped-call]
     with pytest.raises(ValueError, match="Naive datetime"):
-        utc_type.process_bind_param(datetime(2026, 12, 17, 10, 0, 0), dialect)
+        utc_type.process_bind_param(datetime(2026, 12, 17, 10, 0, 0), dialect)  # noqa: DTZ001
     ict = timezone(timedelta(hours=7))
     bound = utc_type.process_bind_param(datetime(2026, 12, 17, 17, 30, tzinfo=ict), dialect)
     assert bound == datetime(2026, 12, 17, 10, 30, tzinfo=UTC)
@@ -277,7 +277,7 @@ def test_upgrade_sql_creates_ten_tables_six_triggers_and_seed(upgrade_sql: str) 
     created = set(re.findall(r"CREATE TABLE (\w+)", upgrade_sql)) - {"alembic_version"}
     assert created == CP1_TABLES
     assert len(re.findall(r"CREATE FUNCTION (\w+)", upgrade_sql)) == 7
-    assert {m for m in re.findall(r"CREATE FUNCTION (\w+)", upgrade_sql)} == EXPECTED_FUNCTIONS
+    assert set(re.findall(r"CREATE FUNCTION (\w+)", upgrade_sql)) == EXPECTED_FUNCTIONS
     assert len(re.findall(r"CREATE TRIGGER (\w+)", upgrade_sql)) == 7
     for legacy in LEGACY_POC_TABLES:
         assert not re.search(rf"\b{legacy}\b", upgrade_sql)
@@ -452,15 +452,13 @@ async def _make_attempt(
     *,
     status: str = "INIT",
     tenant_id: uuid.UUID = SEED_TENANT_ID,
-    extra_cols: str = "",
-    extra_vals: str = "",
 ) -> uuid.UUID:
     attempt_id = uuid.uuid4()
     await db.execute(
         "INSERT INTO portal_attempts (attempt_id, tenant_id, ap_id, campaign_revision_id, "
-        "token_hash, status, client_mac_hash, expires_at, correlation_id"
-        f"{extra_cols}) VALUES (:a, :t, :ap, :rev, :th, :st, 'v1:synthetic-mac-hash', "
-        f"now() + interval '5 minutes', 'corr-test'{extra_vals})",
+        "token_hash, status, client_mac_hash, expires_at, correlation_id) VALUES "
+        "(:a, :t, :ap, :rev, :th, :st, 'v1:synthetic-mac-hash', "
+        "now() + interval '5 minutes', 'corr-test')",
         a=attempt_id,
         t=tenant_id,
         ap=SEED_AP22_ID,
@@ -520,7 +518,7 @@ def test_live_seed_is_complete_and_idempotent() -> None:
             ("campaigns", 1),
             ("campaign_revisions", 1),
         ):
-            assert await db.scalar(f"SELECT count(*) FROM {table}") == expected  # noqa: S608
+            assert await db.scalar(f"SELECT count(*) FROM {table}") == expected
 
         factory = create_session_factory(db.engine)
         async with factory() as session:
@@ -546,7 +544,7 @@ def test_live_seed_is_complete_and_idempotent() -> None:
             await seed_cp1_foundation(session)
             await session.commit()
         for table in ("tenants", "locations", "access_points", "campaigns", "campaign_revisions"):
-            assert await db.scalar(f"SELECT count(*) FROM {table}") == 1  # noqa: S608
+            assert await db.scalar(f"SELECT count(*) FROM {table}") == 1
 
     _run_live(scenario)
 

@@ -174,9 +174,7 @@ if [[ -z "${HOST}" ]]; then
     fail "Portal URL is missing a hostname."
 fi
 
-IS_PLACEHOLDER="false"
 if [[ "${HOST}" == "<portal-domain>" ]]; then
-    IS_PLACEHOLDER="true"
     if [[ "${DRY_RUN}" != "true" && -z "${FIXTURE_DIR}" ]]; then
         fail "Placeholder <portal-domain> is only allowed with --dry-run or --fixture-dir."
     fi

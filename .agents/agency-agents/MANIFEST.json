@@ -18,7 +18,7 @@
       "INV-5"
     ],
     "single_write_owner_per_surface": "Network Engineer (network/AP22) != SRE (VM/container/rollback) != Data Engineer (DB/ETL) != Frontend Developer (UI code).",
-    "reviewer_vs_executor_separation": "Code Reviewer and Evidence Collector strictly inspect/package evidence only; never self-merge, self-tag, self-push, or sign off on behalf of PO in Planning/06 §6.1.",
+    "reviewer_vs_executor_separation": "Code Reviewer audits diffs and Evidence Collector verifies/packages evidence strictly read-only; never self-merge, self-tag, self-push, or sign off on behalf of PO in Planning/06-lab-test-matrix-and-acceptance.md §6.1–6.3.",
     "redaction_policy": "Zero --exclude exemptions for .agents/ in check_redaction.py; sanitize upstream sample strings directly.",
     "timestamps": "UTC",
     "identity_separation": "Never merge Device Visits (client_mac_hash) with Returning Lead (identifier_hash)."

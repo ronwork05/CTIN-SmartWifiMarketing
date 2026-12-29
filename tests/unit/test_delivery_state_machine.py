@@ -6,9 +6,10 @@ import ast
 import asyncio
 import io
 import json
+import logging
 import uuid
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
@@ -16,6 +17,39 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import OperationalError
+from tests.conftest import (
+    SYNTHETIC_AP_MAC as _SYNTHETIC_AP_MAC,
+)
+from tests.conftest import (
+    SYNTHETIC_CLIENT_IP as _SYNTHETIC_CLIENT_IP,
+)
+from tests.conftest import (
+    SYNTHETIC_CLIENT_MAC as _SYNTHETIC_CLIENT_MAC,
+)
+from tests.conftest import (
+    TEST_APP_SECRET as _TEST_APP_SECRET,
+)
+from tests.conftest import (
+    TEST_MAC_PEPPER as _TEST_MAC_PEPPER,
+)
+from tests.conftest import (
+    InMemoryApRepository as _InMemoryApRepo,
+)
+from tests.conftest import (
+    InMemoryCampaignRepository as _InMemoryCampaignRepo,
+)
+from tests.conftest import (
+    MutableClock as _MutableClock,
+)
+from tests.conftest import (
+    make_ap_bundle as _make_ap_bundle,
+)
+from tests.conftest import (
+    make_default_campaign as _make_default_campaign,
+)
+from tests.conftest import (
+    make_hpe_query as _hpe_query,
+)
 
 from swm.adapters.base import (
     TIER1_CAPABILITY_KEYS,
@@ -37,14 +71,12 @@ from swm.adapters.errors import (
     InvalidGrantTargetError,
 )
 from swm.adapters.hpe_instant_on import (
-    DEFAULT_ALLOWED_GRANT_HOSTS,
     HPE_INSTANT_ON_VENDOR_CODE,
     HpeInstantOnAdapter,
 )
 from swm.adapters.mock import MockAdapter
 from swm.adapters.registry import MOCK_VENDOR_CODE, AdapterRegistry
 from swm.config import AppEnv
-from swm.core.crypto import hash_mac
 from swm.core.errors import ErrorCode, FailClosedError
 from swm.core.logging import configure_logging
 from swm.core.security import hash_token
@@ -52,30 +84,14 @@ from swm.db.enums import (
     PORTAL_ATTEMPT_ALLOWED_TRANSITIONS,
     AnalyticsEventType,
     ApStatus,
-    CampaignRevisionStatus,
-    CampaignStatus,
-    LocationStatus,
-    LocationType,
     PortalAttemptStatus,
     SessionLifecycleState,
     SessionObservationState,
-    TenantStatus,
 )
 from swm.db.seed import (
-    SEED_ACTIVATED_AT,
     SEED_AP22_ID,
-    SEED_AP_IDENTIFIER,
-    SEED_AP_VENDOR_CODE,
-    SEED_DEFAULT_CAMPAIGN_ID,
     SEED_DEFAULT_REVISION_ID,
-    SEED_LOCATION_CODE,
     SEED_LOCATION_ID,
-    SEED_POLICY_CONFIG,
-    SEED_PORTAL_FLOW_CONFIG,
-    SEED_SCHEDULE_CONFIG,
-    SEED_SSID_MAP,
-    SEED_TARGET_SCOPE,
-    SEED_TENANT_CODE,
     SEED_TENANT_ID,
 )
 from swm.modules.analytics import EventIngest, InMemoryAnalyticsEventRepository
@@ -85,6 +101,7 @@ from swm.modules.cms import (
     DefaultCampaignMissingError,
 )
 from swm.modules.delivery import (
+    AtomicAttemptUpdateResult,
     AttemptExpiredError,
     AttemptNotFoundError,
     AttemptReplayError,
@@ -101,166 +118,12 @@ from swm.modules.delivery import (
     is_terminal,
 )
 from swm.modules.nms import (
-    AccessPointRecord,
     ApBindingBundle,
     ApBindingInactiveError,
     ApBindingNotFoundError,
+    ApBindingSpoofError,
     ApRegistry,
-    LocationRecord,
-    TenantRecord,
 )
-
-_TEST_APP_SECRET = "test-app-secret-key-at-least-32-bytes-long"
-_TEST_MAC_PEPPER = "test-mac-hash-pepper-at-least-32-bytes-long"
-_SYNTHETIC_CLIENT_MAC = "02:11:22:33:44:55"
-_SYNTHETIC_AP_MAC = "02:AA:BB:CC:DD:EE"
-_SYNTHETIC_CLIENT_IP = "198.51.100.42"
-
-
-class _MutableClock:
-    def __init__(self, initial: datetime) -> None:
-        self.now = initial
-
-    def __call__(self) -> datetime:
-        return self.now
-
-    def advance(self, **kwargs: Any) -> datetime:
-        self.now = self.now + timedelta(**kwargs)
-        return self.now
-
-
-class _InMemoryApRepo:
-    def __init__(
-        self,
-        *,
-        bundles: Sequence[ApBindingBundle] = (),
-        locations: Sequence[LocationRecord] = (),
-    ) -> None:
-        self._bundles = list(bundles)
-        self._locations = {loc.location_id: loc for loc in locations}
-
-    def set_bundles(self, bundles: Sequence[ApBindingBundle]) -> None:
-        self._bundles = list(bundles)
-
-    async def find_by_vendor_and_identifier(
-        self, vendor_code: str, ap_identifier: str
-    ) -> Sequence[ApBindingBundle]:
-        return [
-            b
-            for b in self._bundles
-            if b.access_point.vendor_code.lower() == vendor_code.lower()
-            and b.access_point.ap_identifier == ap_identifier
-        ]
-
-    async def get_location_ancestors(
-        self, tenant_id: uuid.UUID, location_id: uuid.UUID
-    ) -> Sequence[LocationRecord]:
-        return [loc for loc in self._locations.values() if loc.tenant_id == tenant_id]
-
-
-class _InMemoryCampaignRepo:
-    def __init__(self, candidates: Sequence[CampaignCandidateRecord] = ()) -> None:
-        self._candidates = list(candidates)
-
-    def set_candidates(self, candidates: Sequence[CampaignCandidateRecord]) -> None:
-        self._candidates = list(candidates)
-
-    async def list_active_candidates(
-        self, tenant_id: uuid.UUID
-    ) -> Sequence[CampaignCandidateRecord]:
-        return [c for c in self._candidates if c.tenant_id == tenant_id]
-
-
-def _make_ap_bundle(
-    *,
-    vendor_code: str = SEED_AP_VENDOR_CODE,
-    ap_identifier: str = SEED_AP_IDENTIFIER,
-    tenant_id: uuid.UUID = SEED_TENANT_ID,
-    location_id: uuid.UUID = SEED_LOCATION_ID,
-    ap_id: uuid.UUID = SEED_AP22_ID,
-    allowed_hosts: Sequence[str] = DEFAULT_ALLOWED_GRANT_HOSTS,
-    tenant_status: TenantStatus = TenantStatus.ACTIVE,
-    location_status: LocationStatus = LocationStatus.ACTIVE,
-    ap_status: ApStatus = ApStatus.ACTIVE,
-    ap_mac_hash: str | None = None,
-) -> ApBindingBundle:
-    effective_ap_mac_hash = ap_mac_hash
-    if effective_ap_mac_hash is None:
-        effective_ap_mac_hash = hash_mac(_SYNTHETIC_AP_MAC, _TEST_MAC_PEPPER, key_version="v1")
-    return ApBindingBundle(
-        tenant=TenantRecord(
-            tenant_id=tenant_id,
-            tenant_code=SEED_TENANT_CODE,
-            status=tenant_status,
-            timezone="Asia/Ho_Chi_Minh",
-            locale="vi-VN",
-            mac_hash_key_ref="env:SWM_MAC_HASH_PEPPER:v1",
-        ),
-        location=LocationRecord(
-            location_id=location_id,
-            tenant_id=tenant_id,
-            parent_id=None,
-            location_code=SEED_LOCATION_CODE,
-            type=LocationType.SITE,
-            timezone="Asia/Ho_Chi_Minh",
-            status=location_status,
-        ),
-        access_point=AccessPointRecord(
-            ap_id=ap_id,
-            tenant_id=tenant_id,
-            location_id=location_id,
-            vendor_code=vendor_code,
-            ap_identifier=ap_identifier,
-            ap_mac_hash=effective_ap_mac_hash,
-            ssid_map=SEED_SSID_MAP,
-            capability_profile_json={},
-            allowed_grant_hosts_json=list(allowed_hosts),
-            adapter_version="0.1.0",
-            status=ap_status,
-            ap_groups=("lab-ap",),
-        ),
-    )
-
-
-def _make_default_campaign(tenant_id: uuid.UUID = SEED_TENANT_ID) -> CampaignCandidateRecord:
-    return CampaignCandidateRecord(
-        tenant_id=tenant_id,
-        campaign_id=SEED_DEFAULT_CAMPAIGN_ID,
-        campaign_name="Default Campaign",
-        is_default=True,
-        campaign_status=CampaignStatus.ACTIVE,
-        revision_id=SEED_DEFAULT_REVISION_ID,
-        revision_no=1,
-        revision_status=CampaignRevisionStatus.PUBLISHED,
-        priority=0,
-        activated_at=SEED_ACTIVATED_AT,
-        portal_flow_config=SEED_PORTAL_FLOW_CONFIG,
-        policy_config=SEED_POLICY_CONFIG,
-        schedule_config=SEED_SCHEDULE_CONFIG,
-        target_scope_json=SEED_TARGET_SCOPE,
-    )
-
-
-def _hpe_query(
-    *,
-    post: str = "captive-2022.aio.cloudauth.net",
-    site: str = SEED_AP_IDENTIFIER,
-    mac: str = _SYNTHETIC_CLIENT_MAC,
-    apmac: str = _SYNTHETIC_AP_MAC,
-    ip: str = _SYNTHETIC_CLIENT_IP,
-    network: str = "CTIN-Lab-DemoBasic",
-    url: str = "http://captive.apple.com/hotspot-detect.html",
-) -> dict[str, str]:
-    return {
-        "cmd": "login",
-        "mac": mac,
-        "network": network,
-        "ip": ip,
-        "apmac": apmac,
-        "site": site,
-        "post": post,
-        "url": url,
-    }
 
 
 def _mock_query(
@@ -895,40 +758,42 @@ async def test_sqlalchemy_initiate_grant_rejects_non_pending_session() -> None:
 async def test_no_raw_mac_ip_or_token_in_storage_logs_or_analytics() -> None:
     log_stream = io.StringIO()
     configure_logging(level="DEBUG", stream=log_stream)
+    try:
+        h = _build_harness()
+        service: PortalService = h["service"]
+        repo: InMemoryDeliveryRepository = h["repo"]
+        analytics_repo: InMemoryAnalyticsEventRepository = h["analytics_repo"]
 
-    h = _build_harness()
-    service: PortalService = h["service"]
-    repo: InMemoryDeliveryRepository = h["repo"]
-    analytics_repo: InMemoryAnalyticsEventRepository = h["analytics_repo"]
-
-    entry = await service.enter(_hpe_query(), {}, vendor_code=HPE_INSTANT_ON_VENDOR_CODE)
-    await service.decide(
-        PortalDecisionInput(
-            attempt_id=entry.attempt_id,
-            attempt_token=entry.attempt_token,
-            csrf_token=entry.csrf_token,
-            decision=PortalDecisionChoice.ACCEPT,
+        entry = await service.enter(_hpe_query(), {}, vendor_code=HPE_INSTANT_ON_VENDOR_CODE)
+        await service.decide(
+            PortalDecisionInput(
+                attempt_id=entry.attempt_id,
+                attempt_token=entry.attempt_token,
+                csrf_token=entry.csrf_token,
+                decision=PortalDecisionChoice.ACCEPT,
+            )
         )
-    )
 
-    attempt = await repo.get_attempt(entry.attempt_id)
-    assert attempt is not None
-    serialized_ctx = json.dumps(attempt.entry_vendor_context_redacted)
-    for sensitive in (
-        _SYNTHETIC_CLIENT_MAC,
-        _SYNTHETIC_AP_MAC,
-        _SYNTHETIC_CLIENT_IP,
-        entry.attempt_token,
-        entry.csrf_token,
-        "hotspot-detect.html",
-    ):
-        assert sensitive not in serialized_ctx
-        assert sensitive not in log_stream.getvalue()
-        for ev in analytics_repo.list_events(SEED_TENANT_ID):
-            assert sensitive not in json.dumps(ev.payload)
+        attempt = await repo.get_attempt(entry.attempt_id)
+        assert attempt is not None
+        serialized_ctx = json.dumps(attempt.entry_vendor_context_redacted)
+        for sensitive in (
+            _SYNTHETIC_CLIENT_MAC,
+            _SYNTHETIC_AP_MAC,
+            _SYNTHETIC_CLIENT_IP,
+            entry.attempt_token,
+            entry.csrf_token,
+            "hotspot-detect.html",
+        ):
+            assert sensitive not in serialized_ctx
+            assert sensitive not in log_stream.getvalue()
+            for ev in analytics_repo.list_events(SEED_TENANT_ID):
+                assert sensitive not in json.dumps(ev.payload)
 
-    assert entry.attempt_token not in repr(entry)
-    assert entry.csrf_token not in repr(entry)
+        assert entry.attempt_token not in repr(entry)
+        assert entry.csrf_token not in repr(entry)
+    finally:
+        logging.getLogger("swm").handlers.clear()
 
 
 def test_delivery_module_has_zero_vendor_branching_inv5() -> None:
@@ -949,8 +814,8 @@ def test_delivery_module_has_zero_vendor_branching_inv5() -> None:
         for node in ast.walk(tree):
             if isinstance(node, ast.If):
                 test_src = ast.unparse(node.test).lower()
-                assert (
-                    "vendor" not in test_src or "vendor_code" in test_src and "==" not in test_src
+                assert "vendor" not in test_src or (
+                    "vendor_code" in test_src and "==" not in test_src
                 ), f"Vendor branching detected in {py_file}: {test_src}"
 
 
@@ -988,15 +853,11 @@ async def test_clock_skew_expired_attempt_and_non_expired_replay_guard() -> None
             self, attempt_id: uuid.UUID, token_hash: str, now: datetime
         ) -> Any:
             _ = (attempt_id, token_hash, now)
-            from swm.modules.delivery import AtomicAttemptUpdateResult
-
             self.last_consent_rowcount = 0
             return AtomicAttemptUpdateResult(rowcount=0, attempt=None)
 
         async def atomic_mark_expired(self, attempt_id: uuid.UUID, now: datetime) -> Any:
             _ = now
-            from swm.modules.delivery import AtomicAttemptUpdateResult
-
             if not self._db_reports_expired:
                 return AtomicAttemptUpdateResult(rowcount=0, attempt=None)
             existing = self._attempts[attempt_id]
@@ -1047,8 +908,6 @@ async def test_clock_skew_expired_attempt_and_non_expired_replay_guard() -> None
 
 @pytest.mark.asyncio
 async def test_decline_branch_checks_ap_ownership_and_wraps_analytics_error() -> None:
-    from swm.modules.nms import ApBindingSpoofError
-
     h = _build_harness()
     service: PortalService = h["service"]
     ap_repo: _InMemoryApRepo = h["ap_repo"]

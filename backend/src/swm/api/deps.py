@@ -6,23 +6,20 @@ import os
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
 import jinja2
 from fastapi import Depends, Request
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from swm.adapters.registry import AdapterRegistry, build_default_registry
-from swm.config import Settings
-from swm.core.crypto import hash_mac
+from swm.config import Settings, contains_disallowed_secret_marker
 from swm.core.errors import FailClosedError, SwmError
-from swm.db.models import AccessPoint, NetworkSession, PortalAttempt
+from swm.db.models import NetworkSession
 from swm.modules.aaa import AccountingIngest
-from swm.modules.aaa.schemas import extract_called_station_mac, get_freeradius_attr
 from swm.modules.analytics import EventIngest
 from swm.modules.cms import CampaignResolver, SqlAlchemyCampaignRepository
 from swm.modules.delivery import (
@@ -33,17 +30,6 @@ from swm.modules.delivery import (
 from swm.modules.nms import ApRegistry, SqlAlchemyApRepository
 
 _DEV_INTERNAL_AAA_TOKEN = "dev-only-internal-aaa-token-not-for-production"  # noqa: S105
-_DISALLOWED_TOKEN_MARKERS = (
-    "dev-only",
-    "changeme",
-    "placeholder",
-    "replace-with",
-    "replace_with",
-    "replace-me",
-    "replace_me",
-    "example",
-    "default",
-)
 _MIN_INTERNAL_TOKEN_LEN = 32
 _TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates" / "portal"
 
@@ -59,7 +45,13 @@ def create_portal_templates() -> Jinja2Templates:
     """Create Jinja2Templates pointed at ``swm/templates/portal`` with autoescape enabled."""
     env = jinja2.Environment(
         loader=jinja2.FileSystemLoader(str(_TEMPLATES_DIR)),
-        autoescape=jinja2.select_autoescape(["html", "xml"]),
+        autoescape=jinja2.select_autoescape(
+            enabled_extensions=("html", "htm", "xml"),
+            default_for_string=True,
+            default=True,
+        ),
+        trim_blocks=True,
+        lstrip_blocks=True,
     )
     return Jinja2Templates(env=env)
 
@@ -87,18 +79,13 @@ def resolve_internal_aaa_token(
             "Missing required environment variable in non-dev mode: INTERNAL_AAA_SHARED_TOKEN"
         )
 
-    if not settings.is_dev_like:
-        lowered = stripped.lower()
-        if (
-            len(stripped) < _MIN_INTERNAL_TOKEN_LEN
-            or "<" in stripped
-            or ">" in stripped
-            or any(marker in lowered for marker in _DISALLOWED_TOKEN_MARKERS)
-        ):
-            raise ValueError(
-                f"INTERNAL_AAA_SHARED_TOKEN must be at least {_MIN_INTERNAL_TOKEN_LEN} chars "
-                "without placeholder markers."
-            )
+    if not settings.is_dev_like and (
+        len(stripped) < _MIN_INTERNAL_TOKEN_LEN or contains_disallowed_secret_marker(stripped)
+    ):
+        raise ValueError(
+            f"INTERNAL_AAA_SHARED_TOKEN must be at least {_MIN_INTERNAL_TOKEN_LEN} chars "
+            "without placeholder markers."
+        )
     return stripped
 
 
@@ -148,7 +135,7 @@ def get_runtime(request: Request) -> AppRuntime:
 
 
 async def get_db_session(
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
 ) -> AsyncIterator[AsyncSession | None]:
     """Yield an AsyncSession with Fail-Closed transaction handling.
 
@@ -194,8 +181,8 @@ async def _maybe_await(value: Any) -> Any:
 
 
 async def get_portal_service(
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
-    session: AsyncSession | None = Depends(get_db_session),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    session: Annotated[AsyncSession | None, Depends(get_db_session)],
 ) -> PortalService:
     """Build or resolve ``PortalService`` for the current request."""
     if runtime.portal_service_provider is not None:
@@ -214,8 +201,8 @@ async def get_portal_service(
 
 
 async def get_event_ingest(
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
-    session: AsyncSession | None = Depends(get_db_session),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    session: Annotated[AsyncSession | None, Depends(get_db_session)],
 ) -> EventIngest:
     """Build or resolve ``EventIngest`` for the current request."""
     if runtime.event_ingest_provider is not None:
@@ -227,8 +214,8 @@ async def get_event_ingest(
 
 
 async def get_aaa_ingest(
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
-    session: AsyncSession | None = Depends(get_db_session),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    session: Annotated[AsyncSession | None, Depends(get_db_session)],
 ) -> AccountingIngest:
     """Build or resolve ``AccountingIngest`` for the current request."""
     if runtime.aaa_ingest_provider is not None:
@@ -253,70 +240,6 @@ async def lookup_attempt_by_id(
     return await SqlAlchemyDeliveryRepository(session).get_attempt(attempt_id)
 
 
-async def resolve_aaa_tenant_id(
-    payload: Mapping[str, Any],
-    *,
-    runtime: AppRuntime,
-    session: AsyncSession | None,
-) -> UUID | None:
-    """Resolve authoritative ``tenant_id`` server-side from FreeRADIUS attributes (INV-2)."""
-    if runtime.aaa_tenant_resolver is not None:
-        return await runtime.aaa_tenant_resolver(payload)
-    if session is None:
-        raise FailClosedError("Database session unavailable under fail-closed policy.")
-
-    try:
-        raw_user = get_freeradius_attr(payload, "User-Name", "attempt_id")
-        if raw_user is not None and str(raw_user).strip():
-            try:
-                attempt_uuid = UUID(str(raw_user).strip())
-            except ValueError:
-                attempt_uuid = None
-            if attempt_uuid is not None:
-                res = await session.execute(
-                    select(PortalAttempt.tenant_id).where(PortalAttempt.attempt_id == attempt_uuid)
-                )
-                tenant_id = res.scalar_one_or_none()
-                if tenant_id is not None:
-                    return tenant_id
-
-        raw_acct_sid = get_freeradius_attr(payload, "Acct-Session-Id")
-        if raw_acct_sid is not None and str(raw_acct_sid).strip():
-            res = await session.execute(
-                select(NetworkSession.tenant_id)
-                .where(NetworkSession.external_session_id == str(raw_acct_sid).strip())
-                .distinct()
-            )
-            tenants = list(res.scalars().all())
-            if len(tenants) == 1:
-                return tenants[0]
-
-        raw_called = get_freeradius_attr(payload, "Called-Station-Id")
-        if raw_called is not None and str(raw_called).strip():
-            try:
-                ap_mac: str | None = extract_called_station_mac(str(raw_called))
-            except ValueError:
-                ap_mac = None
-            if ap_mac is not None:
-                ap_mac_hash = hash_mac(
-                    ap_mac,
-                    runtime.settings.mac_hash_pepper.get_secret_value(),
-                    key_version=runtime.settings.mac_hash_key_version,
-                )
-                res = await session.execute(
-                    select(AccessPoint.tenant_id)
-                    .where(AccessPoint.ap_mac_hash == ap_mac_hash)
-                    .distinct()
-                )
-                tenants = list(res.scalars().all())
-                if len(tenants) == 1:
-                    return tenants[0]
-    except SQLAlchemyError as exc:
-        raise FailClosedError("Database operation failed under fail-closed policy.") from exc
-
-    return None
-
-
 __all__ = [
     "AaaIngestProvider",
     "AaaTenantResolver",
@@ -333,7 +256,6 @@ __all__ = [
     "get_portal_service",
     "get_runtime",
     "lookup_attempt_by_id",
-    "resolve_aaa_tenant_id",
     "resolve_internal_aaa_token",
     "resolve_portal_rate_limit",
 ]

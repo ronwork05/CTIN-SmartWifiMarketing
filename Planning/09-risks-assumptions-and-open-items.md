@@ -28,9 +28,9 @@
 
 ---
 
-## 2. Giả định Hạ tầng Mạng Lab còn mở (`A-LAB-01..06`)
+## 2. Giả định Hạ tầng Mạng Lab (`A-LAB-01..06`)
 
-> Giá trị thật **không** đưa vào repo (chỉ lưu tại `infra/.env` cục bộ và bản sao của [lab-profile.template.md](../infra/lab-profile.template.md) **ngoài repo**). Mỗi mục cần được **PO chốt**, và **tham vấn Cố vấn Network** chỉ khi liên quan đặc thù hạ tầng. Cập nhật theo task `CP1-01` (`2026-12-17`). **Ngoại lệ PO (§7 bước 5 của [checkpoint-1-execution-plan.md](./checkpoint-1-execution-plan.md), `2026-12-17`):** cho phép mở khóa Nhóm 2 trên nền `CP1-01` hiện có trong lúc tiếp tục chốt `A-LAB-01`/`A-LAB-05` trước `CP1-15` và xác minh `A-LAB-06` tại `CP1-17`.
+> Giá trị thật **không** đưa vào repo (chỉ lưu tại `infra/.env` cục bộ và bản sao của [lab-profile.template.md](../infra/lab-profile.template.md) **ngoài repo**). Toàn bộ `A-LAB-01..06` đã được **đóng cho phạm vi CP1 Lab**: `A-LAB-01` chuyển sang `Deferred` tới trước `Test Small Size` theo quyết định PO `2026-12-23` (CP1 Lab dùng `AP-NAT + Restricted`), và `A-LAB-02..06` đã hoàn tất/đóng tính đến `2026-12-24` (kèm kiểm chứng thực tế `TC-CP1-08` và `A-LAB-06` live trên AP22 FW `3.4.2.0`).
 
 | ID | Hạng mục | Mô tả / Việc cần chốt | Trạng thái | Người chốt | Biến tham chiếu & Ghi chú `CP1-01` |
 | :--- | :--- | :--- | :---: | :---: | :--- |

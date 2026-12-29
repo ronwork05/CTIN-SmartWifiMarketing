@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import re
 import uuid
 from datetime import UTC, datetime, timedelta, timezone
@@ -13,6 +14,7 @@ from typing import Any
 import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import OperationalError
+from tests.conftest import fixed_clock as _fixed_clock
 
 from swm.core.errors import ErrorCode, FailClosedError
 from swm.core.logging import bind_log_context, configure_logging, reset_log_context
@@ -38,10 +40,6 @@ from swm.modules.analytics import (
     SqlAlchemyAnalyticsEventRepository,
     SqlAlchemyAuditLogRepository,
 )
-
-
-def _fixed_clock(ts: datetime) -> Any:
-    return lambda: ts
 
 
 def _base_event(
@@ -304,21 +302,24 @@ async def test_pii_payload_quarantined_and_never_leaks_to_storage_or_logs(
 ) -> None:
     stream = io.StringIO()
     configure_logging(level="INFO", service_name="swm-test", stream=stream)
-    repo = InMemoryAnalyticsEventRepository()
-    ingest = EventIngest(repo, pii_mode=PiiHandlingMode.QUARANTINE)
+    try:
+        repo = InMemoryAnalyticsEventRepository()
+        ingest = EventIngest(repo, pii_mode=PiiHandlingMode.QUARANTINE)
 
-    result = await ingest.record(
-        _base_event(source=source, source_event_id=f"q-{case_name}", payload=bad_payload)
-    )
+        result = await ingest.record(
+            _base_event(source=source, source_event_id=f"q-{case_name}", payload=bad_payload)
+        )
 
-    assert result.quarantined is True
-    assert result.event.status == AnalyticsEventStatus.QUARANTINED
-    assert result.quarantine_reasons
-    assert result.event.payload["quarantine_reason"] == "pii_detected"
+        assert result.quarantined is True
+        assert result.event.status == AnalyticsEventStatus.QUARANTINED
+        assert result.quarantine_reasons
+        assert result.event.payload["quarantine_reason"] == "pii_detected"
 
-    dumped_payload = json.dumps(result.event.payload)
-    assert leak_marker not in dumped_payload
-    assert leak_marker not in stream.getvalue()
+        dumped_payload = json.dumps(result.event.payload)
+        assert leak_marker not in dumped_payload
+        assert leak_marker not in stream.getvalue()
+    finally:
+        logging.getLogger("swm").handlers.clear()
 
 
 @pytest.mark.asyncio
@@ -331,19 +332,22 @@ async def test_pii_payload_rejected_without_persisting_or_leaking(
 ) -> None:
     stream = io.StringIO()
     configure_logging(level="INFO", service_name="swm-test", stream=stream)
-    repo = InMemoryAnalyticsEventRepository()
-    ingest = EventIngest(repo, pii_mode=PiiHandlingMode.REJECT)
+    try:
+        repo = InMemoryAnalyticsEventRepository()
+        ingest = EventIngest(repo, pii_mode=PiiHandlingMode.REJECT)
 
-    with pytest.raises(PiiPolicyViolationError) as exc_info:
-        await ingest.record(
-            _base_event(source=source, source_event_id=f"r-{case_name}", payload=bad_payload)
-        )
+        with pytest.raises(PiiPolicyViolationError) as exc_info:
+            await ingest.record(
+                _base_event(source=source, source_event_id=f"r-{case_name}", payload=bad_payload)
+            )
 
-    assert exc_info.value.http_status == 400
-    assert exc_info.value.code == ErrorCode.VALIDATION
-    assert repo.count() == 0
-    assert leak_marker not in exc_info.value.message
-    assert leak_marker not in stream.getvalue()
+        assert exc_info.value.http_status == 400
+        assert exc_info.value.code == ErrorCode.VALIDATION
+        assert repo.count() == 0
+        assert leak_marker not in exc_info.value.message
+        assert leak_marker not in stream.getvalue()
+    finally:
+        logging.getLogger("swm").handlers.clear()
 
 
 @pytest.mark.asyncio
@@ -418,7 +422,7 @@ async def test_snapshot_preservation_utc_normalization_and_skew_quarantine() -> 
 
     # Naive datetime must be rejected fail-closed.
     with pytest.raises(ValueError, match="Naive datetime"):
-        _base_event(source_event_id="naive-1", occurred_at=datetime(2026, 12, 17, 10, 0, 0))
+        _base_event(source_event_id="naive-1", occurred_at=datetime(2026, 12, 17, 10, 0, 0))  # noqa: DTZ001
 
     # Future skew beyond max_future_skew_seconds must be quarantined.
     skew_result = await ingest.record(
@@ -478,6 +482,7 @@ async def test_audit_logger_masks_secrets_and_pii_and_preserves_safe_fields() ->
         )
     finally:
         reset_log_context(tokens)
+        logging.getLogger("swm").handlers.clear()
 
     # Mutating caller dict must not affect persisted record.
     raw_detail["export_rows"] = 9999

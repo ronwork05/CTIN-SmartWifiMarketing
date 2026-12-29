@@ -56,12 +56,16 @@ jobs:
             infra:
               - 'infra/**'
               - 'backend/Dockerfile'
+              - 'backend/pyproject.toml'
+              - 'backend/alembic.ini'
               - '.github/workflows/ci.yml'
               - '.gitattributes'
             containers:
               - 'infra/freeradius/**'
               - 'infra/nginx/**'
               - 'backend/Dockerfile'
+              - 'backend/pyproject.toml'
+              - 'backend/alembic.ini'
               - '.github/workflows/ci.yml'
 
   security-and-invariants:
@@ -128,11 +132,8 @@ jobs:
       - name: Ruff format check
         run: ruff format --check --config backend/pyproject.toml backend/src backend/alembic infra/scripts tests
 
-      - name: Mypy strict (core, alembic, scripts)
-        run: mypy --config-file backend/pyproject.toml backend/src/swm backend/alembic infra/scripts
-
-      - name: Mypy relaxed (tests)
-        run: mypy --config-file backend/pyproject.toml tests
+      - name: Mypy (core, alembic, scripts, tests)
+        run: mypy --config-file backend/pyproject.toml backend/src/swm backend/alembic infra/scripts tests
 
   unit-contract-tests:
     name: Unit, Contract & Offline Migration Tests
@@ -167,7 +168,7 @@ jobs:
         working-directory: backend
         run: |
           alembic upgrade head --sql > /dev/null
-          alembic downgrade m001_cp1_foundation:base --sql > /dev/null
+          alembic downgrade head:base --sql > /dev/null
 
   db-integration:
     name: PostgreSQL 16 Live Migration Integration
@@ -215,9 +216,9 @@ jobs:
           alembic downgrade base
           alembic upgrade head
 
-      - name: Run live migration tests (assert zero skipped)
+      - name: Run live migration and portal integration tests (assert zero skipped)
         run: |
-          pytest -c backend/pyproject.toml tests/integration/test_m001_migration.py -v --junitxml=pytest-db.xml
+          pytest -c backend/pyproject.toml tests/integration/test_m001_migration.py tests/integration/test_portal_flow_fail_closed.py -v --junitxml=pytest-db.xml
           python - <<'PY'
           import xml.etree.ElementTree as ET
           root = ET.parse("pytest-db.xml").getroot()
@@ -269,15 +270,19 @@ jobs:
             echo "OK: $f"
           done
 
-      - name: Run ShellCheck (severity=error)
+      - name: Run ShellCheck (severity=warning)
         shell: bash
         run: |
           set -euo pipefail
           mapfile -t scripts < <(find infra -type f \( -name '*.sh' -o -name '*.sh.template' \) | sort)
-          shellcheck --severity=error "${scripts[@]}"
+          shellcheck --severity=warning "${scripts[@]}"
 
       - name: Validate Docker Compose config
         run: docker compose -f infra/docker-compose.yml config -q
+
+      - name: Build Backend image
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.containers == 'true'
+        run: docker build -t swm-backend-ci backend
 
       - name: Build FreeRADIUS image (runs freeradius -XC)
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.containers == 'true'

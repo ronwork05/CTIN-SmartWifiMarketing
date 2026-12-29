@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import io
+import logging
 import re
 import uuid
 from datetime import UTC, datetime, timedelta, timezone
@@ -14,6 +15,7 @@ import pytest
 from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import OperationalError
+from tests.conftest import fixed_clock as _fixed_clock
 
 from swm.core.crypto import hash_mac
 from swm.core.errors import FailClosedError
@@ -27,8 +29,10 @@ from swm.db.enums import (
     SessionObservationState,
     SourceChannel,
 )
+from swm.db.models import AccessPoint, NetworkSession, PortalAttempt
 from swm.modules.aaa import (
     AccountingEventInput,
+    AccountingEventRecord,
     AccountingIngest,
     AuthDecisionInput,
     AuthDecisionType,
@@ -38,7 +42,9 @@ from swm.modules.aaa import (
     SessionConcurrencyError,
     SessionReconciliationRecord,
     SqlAlchemyAaaRepository,
+    resolve_aaa_tenant_id,
 )
+from swm.modules.aaa.repository import _orm_to_reconciliation_record
 from swm.modules.analytics import (
     EventIngest,
     InMemoryAnalyticsEventRepository,
@@ -51,10 +57,6 @@ _LOC_A = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 _REV_A = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
 _AP_A = uuid.UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
 _SALT = "test-mac-hash-pepper-secret-0123456789"
-
-
-def _fixed_clock(ts: datetime) -> Any:
-    return lambda: ts
 
 
 def _make_session_bundle(
@@ -727,68 +729,70 @@ async def test_observation_state_transitions_never_infer_ended() -> None:
 async def test_freeradius_payload_normalization_and_no_raw_mac_leakage() -> None:
     stream = io.StringIO()
     configure_logging(level="INFO", service_name="swm-aaa-test", stream=stream)
+    try:
+        raw_client_mac = "AA:BB:CC:11:22:33"
+        raw_ap_mac = "A8:BA:25:12:34:56"
+        attempt_id = uuid.uuid4()
+        ts = datetime(2026, 12, 17, 12, 0, 0, tzinfo=UTC)
 
-    raw_client_mac = "AA:BB:CC:11:22:33"
-    raw_ap_mac = "A8:BA:25:12:34:56"
-    attempt_id = uuid.uuid4()
-    ts = datetime(2026, 12, 17, 12, 0, 0, tzinfo=UTC)
-
-    parsed = AccountingEventInput.from_freeradius_payload(
-        {
-            "Acct-Status-Type": "Interim-Update",
-            "Acct-Session-Id": "fr-sess-99",
-            "Acct-Unique-Session-Id": "fr-uniq-99",
-            "User-Name": str(attempt_id),
-            "Event-Timestamp": int(ts.timestamp()),
-            "Calling-Station-Id": raw_client_mac,
-            "Called-Station-Id": f"{raw_ap_mac}:CTIN-Lab-DemoBasic",
-            "Framed-IP-Address": "198.51.100.25",
-            "NAS-IP-Address": "198.51.100.1",
-            "Acct-Input-Gigawords": 1,
-            "Acct-Input-Octets": 100,
-            "Acct-Output-Gigawords": 0,
-            "Acct-Output-Octets": 2500,
-            "Acct-Session-Time": 120,
-        },
-        tenant_id=_TENANT_A,
-        mac_hash_salt=_SALT,
-        mac_hash_key_version="v1",
-    )
-
-    assert parsed.event_type == AccountingEventType.INTERIM
-    assert parsed.attempt_id == attempt_id
-    assert parsed.occurred_at == ts
-    assert parsed.bytes_in == (2**32) + 100
-    assert parsed.bytes_out == 2500
-    assert parsed.client_mac_hash == hash_mac(raw_client_mac, _SALT, key_version="v1")
-    assert parsed.ap_mac_hash == hash_mac(raw_ap_mac, _SALT, key_version="v1")
-
-    # Raw MAC in client_mac_hash or naive datetime must be rejected.
-    with pytest.raises(PydanticValidationError):
-        AccountingEventInput(
+        parsed = AccountingEventInput.from_freeradius_payload(
+            {
+                "Acct-Status-Type": "Interim-Update",
+                "Acct-Session-Id": "fr-sess-99",
+                "Acct-Unique-Session-Id": "fr-uniq-99",
+                "User-Name": str(attempt_id),
+                "Event-Timestamp": int(ts.timestamp()),
+                "Calling-Station-Id": raw_client_mac,
+                "Called-Station-Id": f"{raw_ap_mac}:CTIN-Lab-DemoBasic",
+                "Framed-IP-Address": "198.51.100.25",
+                "NAS-IP-Address": "198.51.100.1",
+                "Acct-Input-Gigawords": 1,
+                "Acct-Input-Octets": 100,
+                "Acct-Output-Gigawords": 0,
+                "Acct-Output-Octets": 2500,
+                "Acct-Session-Time": 120,
+            },
             tenant_id=_TENANT_A,
-            source_event_id="raw-mac-reject",
-            event_type=AccountingEventType.START,
-            occurred_at=ts,
-            client_mac_hash=raw_client_mac,
-        )
-    with pytest.raises(PydanticValidationError):
-        AccountingEventInput(
-            tenant_id=_TENANT_A,
-            source_event_id="naive-dt-reject",
-            event_type=AccountingEventType.START,
-            occurred_at=datetime(2026, 12, 17, 12, 0, 0),  # noqa: DTZ001
+            mac_hash_salt=_SALT,
+            mac_hash_key_version="v1",
         )
 
-    # Ingest quarantined event and verify neither stored counters nor logs contain raw MAC/IP.
-    aaa_repo, _, ingest = _build_ingest(ts)
-    res = await ingest.handle(parsed)
-    assert res.accounting_event.match_status == AccountingMatchStatus.UNMATCHED
-    assert raw_client_mac not in str(res.accounting_event.counters)
-    assert raw_ap_mac not in str(res.accounting_event.counters)
-    assert "198.51.100.25" not in str(res.accounting_event.counters)
-    assert raw_client_mac not in stream.getvalue()
-    assert raw_ap_mac not in stream.getvalue()
+        assert parsed.event_type == AccountingEventType.INTERIM
+        assert parsed.attempt_id == attempt_id
+        assert parsed.occurred_at == ts
+        assert parsed.bytes_in == (2**32) + 100
+        assert parsed.bytes_out == 2500
+        assert parsed.client_mac_hash == hash_mac(raw_client_mac, _SALT, key_version="v1")
+        assert parsed.ap_mac_hash == hash_mac(raw_ap_mac, _SALT, key_version="v1")
+
+        # Raw MAC in client_mac_hash or naive datetime must be rejected.
+        with pytest.raises(PydanticValidationError):
+            AccountingEventInput(
+                tenant_id=_TENANT_A,
+                source_event_id="raw-mac-reject",
+                event_type=AccountingEventType.START,
+                occurred_at=ts,
+                client_mac_hash=raw_client_mac,
+            )
+        with pytest.raises(PydanticValidationError):
+            AccountingEventInput(
+                tenant_id=_TENANT_A,
+                source_event_id="naive-dt-reject",
+                event_type=AccountingEventType.START,
+                occurred_at=datetime(2026, 12, 17, 12, 0, 0),  # noqa: DTZ001
+            )
+
+        # Ingest quarantined event and verify neither stored counters nor logs contain raw MAC/IP.
+        _aaa_repo, _, ingest = _build_ingest(ts)
+        res = await ingest.handle(parsed)
+        assert res.accounting_event.match_status == AccountingMatchStatus.UNMATCHED
+        assert raw_client_mac not in str(res.accounting_event.counters)
+        assert raw_ap_mac not in str(res.accounting_event.counters)
+        assert "198.51.100.25" not in str(res.accounting_event.counters)
+        assert raw_client_mac not in stream.getvalue()
+        assert raw_ap_mac not in stream.getvalue()
+    finally:
+        logging.getLogger("swm").handlers.clear()
 
 
 # ---------------------------------------------------------------------------
@@ -815,7 +819,6 @@ async def test_sqlalchemy_aaa_repository_sql_and_fail_closed() -> None:
         occurred_at=now,
         acct_session_id="sql-sess-1",
     )
-    from swm.modules.aaa import AccountingEventRecord
 
     rec = AccountingEventRecord(
         acct_event_id=uuid.uuid4(),
@@ -884,9 +887,6 @@ def test_aaa_module_has_zero_vendor_branching() -> None:
 
 @pytest.mark.asyncio
 async def test_aaa_correlation_key_alignment_with_delivery_and_legacy_fallback() -> None:
-    from swm.db.models import AccessPoint, NetworkSession, PortalAttempt
-    from swm.modules.aaa.repository import _orm_to_reconciliation_record
-
     now = datetime(2026, 12, 17, 13, 0, 0, tzinfo=UTC)
     sid = uuid.uuid4()
     aid = uuid.uuid4()
@@ -1194,3 +1194,95 @@ async def test_long_correlation_key_source_event_id_and_pii_safe_acct_session_id
     assert len(events) == 2
     assert all("acct_session_id_sha256" in ev.payload for ev in events)
     assert all("acct_session_id" not in ev.payload for ev in events)
+
+
+class _StubScalarResult:
+    def __init__(self, values: list[Any]) -> None:
+        self._values = values
+
+    def scalar_one_or_none(self) -> Any:
+        return self._values[0] if len(self._values) == 1 else None
+
+    def scalars(self) -> _StubScalarResult:
+        return self
+
+    def all(self) -> list[Any]:
+        return list(self._values)
+
+
+class _StubTenantSession:
+    def __init__(self, results: list[list[Any] | Exception]) -> None:
+        self._results = list(results)
+
+    async def execute(self, _stmt: Any) -> _StubScalarResult:
+        nxt = self._results.pop(0)
+        if isinstance(nxt, Exception):
+            raise nxt
+        return _StubScalarResult(nxt)
+
+
+@pytest.mark.asyncio
+async def test_resolve_aaa_tenant_id_fail_closed_and_lookup_order() -> None:
+    # Missing session fails closed
+    with pytest.raises(FailClosedError):
+        await resolve_aaa_tenant_id({}, session=None, mac_hash_pepper=_SALT)
+
+    # DB error fails closed
+    err_session: Any = _StubTenantSession([OperationalError("SELECT 1", {}, Exception("db down"))])
+    with pytest.raises(FailClosedError):
+        await resolve_aaa_tenant_id(
+            {"User-Name": str(uuid.uuid4())},
+            session=err_session,
+            mac_hash_pepper=_SALT,
+        )
+
+    # Valid User-Name UUID resolves immediately
+    user_session: Any = _StubTenantSession([[_TENANT_A]])
+    assert (
+        await resolve_aaa_tenant_id(
+            {"User-Name": str(uuid.uuid4())},
+            session=user_session,
+            mac_hash_pepper=_SALT,
+        )
+        == _TENANT_A
+    )
+
+    # Valid Acct-Session-Id resolves when unique; ambiguous multi-tenant returns None
+    acct_ok: Any = _StubTenantSession([[_TENANT_B]])
+    assert (
+        await resolve_aaa_tenant_id(
+            {"Acct-Session-Id": "acct-uniq-1"},
+            session=acct_ok,
+            mac_hash_pepper=_SALT,
+        )
+        == _TENANT_B
+    )
+    acct_ambig: Any = _StubTenantSession([[_TENANT_A, _TENANT_B]])
+    assert (
+        await resolve_aaa_tenant_id(
+            {"Acct-Session-Id": "acct-shared"},
+            session=acct_ambig,
+            mac_hash_pepper=_SALT,
+        )
+        is None
+    )
+
+    # Valid Called-Station-Id resolves via hashed AP MAC; ambiguous returns None
+    called_ok: Any = _StubTenantSession([[_TENANT_A]])
+    assert (
+        await resolve_aaa_tenant_id(
+            {"Called-Station-Id": "02-AA-BB-CC-DD-EE:CTIN-Lab"},
+            session=called_ok,
+            mac_hash_pepper=_SALT,
+        )
+        == _TENANT_A
+    )
+    called_ambig: Any = _StubTenantSession([[_TENANT_A, _TENANT_B]])
+    assert (
+        await resolve_aaa_tenant_id(
+            {"Called-Station-Id": "02-AA-BB-CC-DD-EE:CTIN-Lab"},
+            session=called_ambig,
+            mac_hash_pepper=_SALT,
+        )
+        is None
+    )

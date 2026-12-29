@@ -61,7 +61,7 @@
 4. **Dọn xung đột cổng `443` trước khi triển khai (`CP1-17`):**
    - Dừng/gỡ các container PoC cũ nếu còn chiếm cổng `443` trên `<lab-ip>` (ví dụ `ctin-nginx`, `ctin-fastapi-portal`, `ctin-postgres`) để tránh xung đột khi chạy `infra/docker-compose.yml`.
 5. **Chuẩn bị tệp biến môi trường cục bộ (`infra/.env`, không commit):**
-   - Sao chép bản `swm-lab-private/infra/.env` (đã đồng bộ đủ `46/46` biến chuẩn `SWM_*` và `TLS_CERT_PATH`/`TLS_KEY_PATH` về `portal.crt`/`portal.key` theo `infra/.env.example`; `GUEST_VLAN_ID=ap-nat` theo quyết định PO `2026-12-23`; khuyến nghị đặt `NGINX_BIND_ADDRESS=<lab-ip>` và `RADIUS_BIND_ADDRESS=<lab-ip>`) vào `infra/.env` trên `VM_Lab`.
+   - Sao chép bản `swm-lab-private/infra/.env` (đã đồng bộ đủ `50/50` biến chuẩn `SWM_*` và `TLS_CERT_PATH`/`TLS_KEY_PATH` về `portal.crt`/`portal.key` theo `infra/.env.example`; `GUEST_VLAN_ID=ap-nat` theo quyết định PO `2026-12-23`; khuyến nghị đặt `NGINX_BIND_ADDRESS=<lab-ip>` và `RADIUS_BIND_ADDRESS=<lab-ip>`) vào `infra/.env` trên `VM_Lab`.
    - Phân quyền tối thiểu:
      ```bash
      chmod 600 infra/.env
@@ -174,7 +174,7 @@ sudo ufw status numbered
 | Lab VM `NTP Etc/UTC` (`timedatectl`) | **Đã xác minh** *(2026-12-24)* | Đồng bộ giờ UTC trên `VM_Lab` và các container (`Etc/UTC`) |
 | DNS nội bộ `dnsmasq` (`<portal-domain> → <lab-ip>`) | **Đã xác minh** *(2026-12-24)* | Container `swm-lab-dns` (`--interface=eth0`) bind `<lab-ip>:53`; đã kiểm thử `nslookup` nội bộ & ngoài OK |
 | AP22 Cloud Portal Lớp 1 (External Portal, RADIUS Profile, 2 SSID, Restricted) | **Đã xác minh** *(2026-12-24)* | Đã cập nhật toàn bộ về `<lab-ip>`, tải lại kiểm chứng không còn nút `Update`, lưu Pre-Test Snapshot `S1` ngoài repo |
-| Đồng bộ `swm-lab-private/infra/.env` theo biến `SWM_*` & `portal.crt/.key` | **Hoàn tất** | Khớp `46/46` khóa với `infra/.env.example` (`GUEST_VLAN_ID=ap-nat`; không đưa `.env` vào Git) |
+| Đồng bộ `swm-lab-private/infra/.env` theo biến `SWM_*` & `portal.crt/.key` | **Hoàn tất** | Khớp `50/50` khóa với `infra/.env.example` (`GUEST_VLAN_ID=ap-nat`; không đưa `.env` vào Git) |
 | Mẫu cấu hình Netplan & UFW (`infra/host-network/*.template`) + Runbook `ap22-lab-setup-runbook.md` | **Hoàn tất** | 100% placeholder, vượt `check_redaction.py` (`0` cảnh báo) |
 | Chạy `gen_lab_ca.sh` + cài Local Lab Root CA trên `iOS` / `Android` / `Windows` | **Hoàn tất (`3/3` OS)** | `2026-12-24`: CA mới cài & xác nhận trên `iOS` (Full Trust ON), `Android` (User CA), `Windows` (`LocalMachine\Root` + `CurrentUser\Root`, `curl` TLS OK); ảnh bằng chứng lưu ngoài repo |
 | Áp Netplan IP tĩnh `<lab-ip>` + UFW ACL Lớp 2 + `DOCKER-USER` trên `VM_Lab` | **Hoàn tất (`2026-12-24`)** | UFW default deny, SSH `22` chỉ từ subnet quản trị, `UDP 1812/1813` khóa `DOCKER-USER` chỉ cho `<ap22-mgmt-ip>`; đã lưu Pre-Test `S2` ngoài repo |

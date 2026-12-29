@@ -81,7 +81,7 @@ flowchart TD
 
 | Tình huống | Hành động khôi phục chuẩn |
 | :--- | :--- |
-| Migration mới lỗi, **chưa** có dữ liệu mới | Dừng `backend` & `freeradius` → `docker compose -f infra/docker-compose.yml exec backend alembic downgrade -1` → kiểm `alembic current` → bật lại dịch vụ |
+| Migration mới lỗi, **chưa** có dữ liệu mới | Dừng `backend` & `freeradius` → `docker compose -f infra/docker-compose.yml run --rm --no-deps backend alembic downgrade -1` → kiểm `run --rm --no-deps backend alembic current` → bật lại dịch vụ |
 | Dữ liệu hỏng hoặc migration phá hủy | Dừng `backend` & `freeradius` → kiểm checksum `.sha256` của file dump `S4` → tạo DB sạch → `pg_restore --no-owner --exit-on-error` → đối chiếu `alembic current` và đếm bảng (`10` bảng CP1) → chuyển trỏ & bật lại dịch vụ |
 | Mất `audit_logs` (hoặc `consent_evidences` từ CP2) | Khôi phục từ dump gần nhất; ghi rõ khoảng trống thời gian dữ liệu trong biên bản sự cố (**cấm** tự tạo lại bản ghi giả) |
 
@@ -92,10 +92,12 @@ sha256sum -c /secure-backups/cp1/swm-db-cp1-<YYYYMMDD>-<HHMM>Z-01.sha256
 # Dừng ứng dụng trước khi thao tác DB
 docker compose -f infra/docker-compose.yml stop backend freeradius
 
-# Restore vào DB sạch rồi kiểm chứng revision
+# Restore vào DB sạch rồi kiểm chứng & đảm bảo quyền SELECT cho swm_radius_reader
 docker compose -f infra/docker-compose.yml exec -T postgres \
-    pg_restore -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" --clean --if-exists --no-owner --exit-on-error \
+    sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --exit-on-error' \
     < /secure-backups/cp1/swm-db-cp1-<YYYYMMDD>-<HHMM>Z-01.dump
+docker compose -f infra/docker-compose.yml exec -T postgres \
+    sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '\''swm_radius_reader'\'') THEN GRANT USAGE ON SCHEMA public TO swm_radius_reader; GRANT SELECT ON TABLE portal_attempts, network_sessions, campaign_revisions TO swm_radius_reader; END IF; END \$\$;"'
 docker compose -f infra/docker-compose.yml start backend freeradius
 docker compose -f infra/docker-compose.yml exec -T backend alembic current
 ```

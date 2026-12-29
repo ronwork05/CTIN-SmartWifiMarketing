@@ -40,7 +40,7 @@ from swm.adapters import (
     validate_https_grant_url,
 )
 from swm.config import AppEnv, Settings
-from swm.core.errors import ErrorCode
+from swm.core.errors import ErrorCode, SwmError
 
 
 class ContractCaseProtocol(Protocol):
@@ -216,9 +216,9 @@ class TestReferenceAdapterContract(AdapterContractSuite):
         (MockAdapterDisallowedError(), 503, ErrorCode.FAIL_CLOSED),
     ],
 )
-def test_error_taxonomy_status_and_code(error: Exception, status: int, code: ErrorCode) -> None:
-    assert getattr(error, "http_status") == status  # noqa: B009
-    assert getattr(error, "code") == code  # noqa: B009
+def test_error_taxonomy_status_and_code(error: SwmError, status: int, code: ErrorCode) -> None:
+    assert error.http_status == status
+    assert error.code == code
 
 
 def test_not_supported_error_metadata_and_envelope() -> None:

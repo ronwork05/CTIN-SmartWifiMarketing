@@ -165,12 +165,6 @@ body {
   border-color: #d1d5db;
 }
 
-.btn-link {
-  background-color: #f3f4f6;
-  color: #0f4c81;
-  border-color: #d1d5db;
-}
-
 .btn:focus-visible,
 a:focus-visible {
   outline: 3px solid #2563eb;
@@ -207,7 +201,7 @@ a:focus-visible {
   margin-top: 14px;
   padding: 0 4px;
   font-size: 0.78rem;
-  color: #6b7280;
+  color: #4b5563;
   text-align: center;
 }
 

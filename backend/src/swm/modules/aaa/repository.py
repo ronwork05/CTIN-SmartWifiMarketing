@@ -51,10 +51,6 @@ class AaaRepository(Protocol):
         self, tenant_id: UUID, source_event_id: str
     ) -> AccountingEventRecord | None: ...
 
-    async def insert_accounting_event_if_absent(
-        self, record: AccountingEventRecord
-    ) -> tuple[AccountingEventRecord, bool]: ...
-
     async def get_session_by_id(
         self, tenant_id: UUID, session_id: UUID
     ) -> SessionReconciliationRecord | None: ...
@@ -263,27 +259,6 @@ class SqlAlchemyAaaRepository:
             return None
         return _orm_to_accounting_record(row)
 
-    async def insert_accounting_event_if_absent(
-        self, record: AccountingEventRecord
-    ) -> tuple[AccountingEventRecord, bool]:
-        stmt = self.build_insert_accounting_event_statement(record)
-        try:
-            result = await self._session.execute(stmt)
-            inserted_row = result.scalar_one_or_none()
-        except SQLAlchemyError as exc:
-            raise FailClosedError("Database unavailable while recording accounting event.") from exc
-        if inserted_row is not None:
-            return _orm_to_accounting_record(inserted_row), True
-
-        existing = await self.get_accounting_event_by_source_id(
-            record.tenant_id, record.source_event_id
-        )
-        if existing is None:  # pragma: no cover - defensive guard against concurrent delete
-            raise FailClosedError(
-                "Accounting event conflict detected but existing record could not be loaded."
-            )
-        return existing, False
-
     async def _fetch_reconciliation_rows(
         self, stmt: Select[NetworkSession, PortalAttempt, AccessPoint]
     ) -> list[SessionReconciliationRecord]:
@@ -448,6 +423,47 @@ class SqlAlchemyAaaRepository:
             ) from exc
         return [_orm_to_session_record(row) for row in rows]
 
+    async def resolve_tenant_id_from_attributes(
+        self,
+        *,
+        attempt_id: UUID | None,
+        acct_session_id: str | None,
+        ap_mac_hash: str | None,
+    ) -> UUID | None:
+        """Resolve authoritative ``tenant_id`` from AAA identifiers (INV-2)."""
+        try:
+            if attempt_id is not None:
+                res = await self._session.execute(
+                    select(PortalAttempt.tenant_id).where(PortalAttempt.attempt_id == attempt_id)
+                )
+                tenant_id = res.scalar_one_or_none()
+                if tenant_id is not None:
+                    return tenant_id
+
+            if acct_session_id is not None:
+                res = await self._session.execute(
+                    select(NetworkSession.tenant_id)
+                    .where(NetworkSession.external_session_id == acct_session_id)
+                    .distinct()
+                )
+                tenants = list(res.scalars().all())
+                if len(tenants) == 1:
+                    return tenants[0]
+
+            if ap_mac_hash is not None:
+                res = await self._session.execute(
+                    select(AccessPoint.tenant_id)
+                    .where(AccessPoint.ap_mac_hash == ap_mac_hash)
+                    .distinct()
+                )
+                tenants = list(res.scalars().all())
+                if len(tenants) == 1:
+                    return tenants[0]
+        except SQLAlchemyError as exc:
+            raise FailClosedError("Database operation failed under fail-closed policy.") from exc
+
+        return None
+
 
 class InMemoryAaaRepository:
     """In-memory repository enforcing DB uniqueness, CHECKs, and transition rules for tests."""
@@ -480,16 +496,6 @@ class InMemoryAaaRepository:
         """Return number of persisted unique accounting events."""
         return len(self._accounting_events)
 
-    def list_accounting_events(
-        self, tenant_id: UUID | None = None
-    ) -> tuple[AccountingEventRecord, ...]:
-        """Return immutable snapshot of persisted accounting events."""
-        return tuple(
-            ev.model_copy(update={"counters": deepcopy(ev.counters)})
-            for ev in self._accounting_events.values()
-            if tenant_id is None or ev.tenant_id == tenant_id
-        )
-
     async def get_accounting_event_by_source_id(
         self, tenant_id: UUID, source_event_id: str
     ) -> AccountingEventRecord | None:
@@ -497,17 +503,6 @@ class InMemoryAaaRepository:
         if stored is None:
             return None
         return stored.model_copy(update={"counters": deepcopy(stored.counters)})
-
-    async def insert_accounting_event_if_absent(
-        self, record: AccountingEventRecord
-    ) -> tuple[AccountingEventRecord, bool]:
-        key = (record.tenant_id, record.source_event_id)
-        existing = self._accounting_events.get(key)
-        if existing is not None:
-            return existing.model_copy(update={"counters": deepcopy(existing.counters)}), False
-        stored = record.model_copy(update={"counters": deepcopy(record.counters)})
-        self._accounting_events[key] = stored
-        return stored.model_copy(update={"counters": deepcopy(stored.counters)}), True
 
     async def get_session_by_id(
         self, tenant_id: UUID, session_id: UUID

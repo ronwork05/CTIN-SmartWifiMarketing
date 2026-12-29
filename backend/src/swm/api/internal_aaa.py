@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
@@ -16,7 +16,6 @@ from swm.api.deps import (
     get_db_session,
     get_runtime,
     lookup_attempt_by_id,
-    resolve_aaa_tenant_id,
 )
 from swm.api.errors import resolve_request_correlation_id
 from swm.core.errors import ForbiddenError, NotFoundError, UnauthenticatedError, ValidationError
@@ -32,14 +31,15 @@ from swm.modules.aaa import (
     AccountingIngest,
     AuthDecisionInput,
     AuthDecisionType,
+    resolve_aaa_tenant_id,
 )
 
 router = APIRouter(prefix="/internal/aaa", tags=["internal-aaa"])
 
 
 def verify_internal_aaa_token(
-    x_internal_aaa_token: str | None = Header(default=None, alias="X-Internal-AAA-Token"),
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    x_internal_aaa_token: Annotated[str | None, Header(alias="X-Internal-AAA-Token")] = None,
 ) -> None:
     """Enforce Docker-internal shared token auth matching FreeRADIUS rlm_rest config."""
     if x_internal_aaa_token is None or not x_internal_aaa_token.strip():
@@ -98,12 +98,20 @@ class AuthDecisionResponse(BaseModel):
 async def ingest_accounting(
     request: Request,
     payload: dict[str, Any],
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
-    session: AsyncSession | None = Depends(get_db_session),  # noqa: B008
-    aaa_ingest: AccountingIngest = Depends(get_aaa_ingest),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    session: Annotated[AsyncSession | None, Depends(get_db_session)],
+    aaa_ingest: Annotated[AccountingIngest, Depends(get_aaa_ingest)],
 ) -> AccountingIngestResponse:
     """Normalize FreeRADIUS JSON (hashing MACs in memory) and reconcile ``network_sessions``."""
-    tenant_id = await resolve_aaa_tenant_id(payload, runtime=runtime, session=session)
+    if runtime.aaa_tenant_resolver is not None:
+        tenant_id = await runtime.aaa_tenant_resolver(payload)
+    else:
+        tenant_id = await resolve_aaa_tenant_id(
+            payload,
+            session=session,
+            mac_hash_pepper=runtime.settings.mac_hash_pepper.get_secret_value(),
+            mac_hash_key_version=runtime.settings.mac_hash_key_version,
+        )
     if tenant_id is None:
         raise NotFoundError("Unable to resolve authoritative tenant for accounting event.")
 
@@ -140,9 +148,9 @@ async def ingest_accounting(
 async def ingest_auth_decision(
     request: Request,
     body: AuthDecisionRequest,
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
-    session: AsyncSession | None = Depends(get_db_session),  # noqa: B008
-    aaa_ingest: AccountingIngest = Depends(get_aaa_ingest),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    session: Annotated[AsyncSession | None, Depends(get_db_session)],
+    aaa_ingest: Annotated[AccountingIngest, Depends(get_aaa_ingest)],
 ) -> AuthDecisionResponse:
     """Record RADIUS auth decision while preserving INV-1 (Accept never activates session)."""
     attempt = await lookup_attempt_by_id(body.attempt_id, runtime=runtime, session=session)

@@ -403,9 +403,7 @@ class NetworkSession(Base):
     end_reason: Mapped[str | None] = mapped_column(String(64))
     bytes_in: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
     bytes_out: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
-    location_snapshot: Mapped[dict[str, Any]] = mapped_column(
-        JSONB, nullable=False, default=dict, server_default=_EMPTY_OBJECT
-    )
+    location_snapshot: Mapped[dict[str, Any]] = _json_object()
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
     row_version: Mapped[int] = _row_version()

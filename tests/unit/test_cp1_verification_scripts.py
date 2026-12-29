@@ -517,20 +517,20 @@ def test_redaction_avoids_config_and_source_false_positives(tmp_path: Path) -> N
 @pytest.mark.parametrize(
     ("filename", "line", "expected_rule"),
     [
-        # Finding 1: shell ${NAME:-default} with literal secret
+        # Shell ${NAME:-default} with literal secret
         ("f1_quoted.sh", 'DB_PASSWORD="${DB_PASSWORD:-hunter2}"\n', "KV_SECRET"),
         ("f1_unquoted.sh", "DB_PASSWORD=${DB_PASSWORD:-hunter2}\n", "KV_SECRET"),
-        # Finding 2: shell $(...) command substitution containing literal secret
+        # Shell $(...) command substitution containing literal secret
         ("f2_unquoted.sh", "password=$(printf hunter2)\n", "KV_SECRET"),
         ("f2_quoted.sh", 'password="$(printf hunter2)"\n', "KV_SECRET"),
         ("f2_echo.sh", 'password="$(echo hunter2)"\n', "KV_SECRET"),
-        # Finding 3: shell build-check / buildcheck prefix tokens
+        # Shell build-check / buildcheck prefix tokens
         ("f3_hyphen.sh", "TOKEN=build-check-9f8e7d6c5b4a\n", "KV_SECRET"),
         ("f3_plain.sh", "TOKEN=buildcheck-prod-secret\n", "KV_SECRET"),
-        # Finding 6: angle-bracketed secrets followed by punctuation
+        # Angle-bracketed secrets followed by punctuation
         ("f6_upper.conf", "password=<ActualSecret>)\n", "KV_SECRET"),
         ("f6_lower.md", "password=<actualsecret>)\n", "KV_SECRET"),
-        # Finding 7: Python dev-only-* credentials and non-local URL passwords
+        # Python dev-only-* credentials and non-local URL passwords
         ("f7_token.py", 'api_token = "dev-only-live-token-9f8e7d"\n', "KV_SECRET"),
         ("f7_dev_var.py", '_DEV_API_TOKEN = "dev-only-other-secret"\n', "KV_SECRET"),
         (
@@ -760,3 +760,61 @@ def test_verify_portal_url_bash_dry_run_and_fixtures(tmp_path: Path) -> None:
         check=False,
     )
     assert ok_fc.returncode == 0, ok_fc.stdout + ok_fc.stderr
+
+
+def test_reconcile_logs_prefers_correlation_key_and_allows_cp2_events(tmp_path: Path) -> None:
+    swm_file = tmp_path / "swm.jsonl"
+    ext_file = tmp_path / "ext.json"
+    swm_file.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "event_type": "FORM_SUBMITTED",
+                        "occurred_at": "2026-12-24T08:00:00Z",
+                        "correlation_id": "http-uuid-ignored",
+                        "correlation_key": "hpe_instant_on:ck-cp2-1",
+                    }
+                ),
+                json.dumps(
+                    {
+                        "event_type": "LEAD_CAPTURED",
+                        "occurred_at": "2026-12-24T08:00:01Z",
+                        "correlation_id": "http-uuid-ignored",
+                        "correlation_key": "hpe_instant_on:ck-cp2-1",
+                    }
+                ),
+                json.dumps(
+                    {
+                        "table": "network_sessions",
+                        "lifecycle_state": "ACTIVE",
+                        "started_at": "2026-12-24T08:00:02Z",
+                        "correlation_id": "http-uuid-shadow",
+                        "correlation_key": "hpe_instant_on:ck-auth-1",
+                    }
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    ext_file.write_text(
+        json.dumps(
+            [
+                {
+                    "event_type": "START",
+                    "occurred_at": "2026-12-24T08:00:03Z",
+                    "correlation_key": "hpe_instant_on:ck-auth-1",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    res = _run_py(
+        RECONCILE_SCRIPT, "--swm", str(swm_file), "--external", str(ext_file), "--format", "json"
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+    payload = json.loads(res.stdout)
+    assert payload["status"] == "PASS"
+    assert payload["matched_count"] == 1
+    assert payload["max_drift_seconds"] == 1.0

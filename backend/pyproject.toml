@@ -11,7 +11,6 @@ dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
     "pydantic>=2.9.0",
-    "pydantic-settings>=2.6.0",
     "sqlalchemy[asyncio]>=2.0.35",
     "asyncpg>=0.30.0",
     "alembic>=1.14.0",
@@ -38,9 +37,10 @@ where = ["src"]
 swm = ["templates/**/*", "static/**/*"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", ".."]
 testpaths = ["../tests"]
 addopts = "-q"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 target-version = "py312"
@@ -48,7 +48,7 @@ line-length = 100
 src = ["src", "alembic", "../tests", "../infra/scripts"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "S", "N"]
+select = ["E", "F", "I", "UP", "B", "SIM", "S", "N", "DTZ", "RUF100", "PIE", "C4"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]
@@ -60,7 +60,7 @@ known-first-party = ["swm"]
 
 [tool.mypy]
 python_version = "3.12"
-mypy_path = ["$MYPY_CONFIG_FILE_DIR/src", "$MYPY_CONFIG_FILE_DIR/../tests/contract"]
+mypy_path = ["$MYPY_CONFIG_FILE_DIR/src", "$MYPY_CONFIG_FILE_DIR/..", "$MYPY_CONFIG_FILE_DIR/../tests/contract"]
 explicit_package_bases = true
 strict = true
 warn_unused_configs = true

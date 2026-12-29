@@ -42,9 +42,10 @@ server {
         add_header Cache-Control "no-store, no-cache, must-revalidate" always;
     }
 
-    # Portal entry from AP redirect (GET/HEAD)
+    # Portal entry from AP redirect (GET only; block HEAD so probes never create attempts)
     location = /portal {
-        limit_except GET HEAD { deny all; }
+        if ($request_method = HEAD) { return 405; }
+        limit_except GET { deny all; }
         limit_req zone=swm_portal_entry burst=20 nodelay;
         limit_conn swm_conn_per_ip 15;
         proxy_hide_header Content-Security-Policy;
@@ -138,10 +139,11 @@ server {
         proxy_pass http://swm_backend;
     }
 
-    # Health probes (no access log spam)
+    # Health probes (no access log spam; return raw JSON 503 instead of HTML page)
     location = /healthz {
         limit_except GET HEAD { deny all; }
         access_log off;
+        proxy_intercept_errors off;
         include /etc/nginx/snippets/proxy-params.conf;
         proxy_pass http://swm_backend;
     }
@@ -149,6 +151,7 @@ server {
     location = /readyz {
         limit_except GET HEAD { deny all; }
         access_log off;
+        proxy_intercept_errors off;
         include /etc/nginx/snippets/proxy-params.conf;
         proxy_pass http://swm_backend;
     }

@@ -11,6 +11,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
+from swm.core.crypto import contains_raw_mac
 from swm.core.security import mask_email, mask_mac, mask_phone
 from swm.core.time import to_iso_utc
 
@@ -20,6 +21,7 @@ _REDACTED_MAC = "[REDACTED_MAC]"
 _REDACTED_PHONE = "[REDACTED_PHONE]"
 _REDACTED_KEY = "[REDACTED_KEY]"
 _UUID_PLACEHOLDER = "<UUID>"
+_MAX_SCAN_DEPTH = 32
 
 _SAFE_KEY_NAMES: frozenset[str] = frozenset(
     {
@@ -239,13 +241,9 @@ def _scan_text_for_pii(text: str) -> list[tuple[str, str]]:
 
     # Strip full UUIDs before checking bare 12-hex MACs or phone digits so UUID node
     # segments (e.g. 446655440000) never trigger false positives.
-    without_uuids, _ = _mask_uuids(text)
-    if (
-        _DELIMITED_MAC_RE.search(without_uuids)
-        or _DOT_MAC_RE.search(without_uuids)
-        or _BARE_MAC_RE.search(without_uuids)
-    ):
+    if contains_raw_mac(text):
         hits.append(("mac", "Raw MAC address pattern detected in text."))
+    without_uuids, _ = _mask_uuids(text)
     if _VN_PHONE_RE.search(without_uuids) or _INTL_PHONE_RE.search(without_uuids):
         hits.append(("phone", "Phone number pattern detected in text."))
     return hits
@@ -263,7 +261,18 @@ def _scan_value(
     path: str,
     forbid_form_keys: bool,
     findings: list[PiiFinding],
+    depth: int = 0,
 ) -> None:
+    if depth > _MAX_SCAN_DEPTH:
+        findings.append(
+            PiiFinding(
+                category="max_depth_exceeded",
+                path=path or "$",
+                reason="Payload nesting depth exceeded maximum allowed limit.",
+            )
+        )
+        return
+
     if isinstance(value, Mapping):
         for raw_key, nested_val in value.items():
             key_str = str(raw_key)
@@ -295,6 +304,7 @@ def _scan_value(
                 path=child_path,
                 forbid_form_keys=forbid_form_keys,
                 findings=findings,
+                depth=depth + 1,
             )
         return
 
@@ -305,6 +315,7 @@ def _scan_value(
                 path=f"{path}[{idx}]",
                 forbid_form_keys=forbid_form_keys,
                 findings=findings,
+                depth=depth + 1,
             )
         return
 
