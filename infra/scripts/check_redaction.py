@@ -120,8 +120,18 @@ SAFE_KEY_SUFFIXES: tuple[str, ...] = (
 )
 
 SHELL_SUBSTITUTION_RE = re.compile(r"^\$(?:\{[^}]+\}|\([^)]+\)|[A-Za-z_0-9]+)$")
+SHELL_BUILD_CHECK_RE = re.compile(r"^build-?check[a-z0-9_-]*$", re.IGNORECASE)
+PY_DEV_ONLY_PLACEHOLDER_RE = re.compile(r"^dev-only-[a-z0-9-]+$")
 PY_IDENT_EXPR_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\[\]]*$")
 PY_ENUM_UPPER_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
+PY_PLACEHOLDER_MACS: frozenset[str] = frozenset(
+    {
+        "AA:BB:CC:DD:EE:FF",
+        "02:00:00:00:00:00",
+        "00:00:00:00:00:00",
+        "FF:FF:FF:FF:FF:FF",
+    }
+)
 PY_TYPE_TOKENS: frozenset[str] = frozenset(
     {
         "re",
@@ -174,6 +184,9 @@ def _is_placeholder(value: str) -> bool:
     if PLACEHOLDER_RE.fullmatch(stripped):
         return True
     if stripped.startswith("<") and stripped.endswith(">"):
+        return True
+    angle_trimmed = stripped.rstrip("`),;.")
+    if angle_trimmed.startswith("<") and angle_trimmed.endswith(">"):
         return True
     if stripped.startswith("${") and stripped.endswith("}"):
         return True
@@ -250,10 +263,13 @@ def _scan_line(
     # 6. URL-embedded credentials
     for m in URL_CRED_RE.finditer(line_text):
         password = m.group(1)
-        if not _is_placeholder(password):
-            findings.append(
-                Finding("URL_EMBEDDED_CREDENTIAL", "secret", display_path, line_no, m.start() + 1)
-            )
+        if _is_placeholder(password):
+            continue
+        if display_path.endswith(".py") and PY_DEV_ONLY_PLACEHOLDER_RE.fullmatch(password):
+            continue
+        findings.append(
+            Finding("URL_EMBEDDED_CREDENTIAL", "secret", display_path, line_no, m.start() + 1)
+        )
 
     # 7. Sensitive key-value assignments (including RADIUS `secret = ...`)
     stripped_line = line_text.lstrip()
@@ -273,7 +289,15 @@ def _scan_line(
                 continue
             if raw_val.isdigit():
                 continue
-            if display_path.endswith(".sh") and SHELL_SUBSTITUTION_RE.fullmatch(raw_val.strip()):
+            if display_path.endswith(".sh") and (
+                SHELL_SUBSTITUTION_RE.fullmatch(raw_val.strip())
+                or raw_val.strip().startswith("$(")
+                or SHELL_BUILD_CHECK_RE.fullmatch(raw_val.strip())
+                or (
+                    line_text[max(0, m.start() - 2) : m.start()] == "${"
+                    and raw_val.strip().startswith("-")
+                )
+            ):
                 continue
             if raw_val.startswith(
                 ("os.environ", "settings.", "getenv(", "re.compile(", "m.group(", "str(")
@@ -281,11 +305,13 @@ def _scan_line(
                 continue
             # Skip Python code expressions/identifiers/annotations in source code
             if display_path.endswith(".py") and (
-                raw_val.startswith(('f"', "f'", 'r"', "r'", 'b"'))
-                or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*\s*\(.*", raw_val)
-                or raw_val in PY_TYPE_TOKENS
+                raw_val == "("
+                or raw_val.startswith(('f"', "f'", 'r"', "r'", 'b"'))
+                or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*\s*\(.*", raw_val)
+                or raw_val.rstrip(")") in PY_TYPE_TOKENS
                 or PY_IDENT_EXPR_RE.fullmatch(raw_val)
                 or (PY_ENUM_UPPER_RE.fullmatch(raw_val) and raw_val == key)
+                or PY_DEV_ONLY_PLACEHOLDER_RE.fullmatch(raw_val)
             ):
                 continue
             findings.append(Finding("KV_SECRET", "secret", display_path, line_no, m.start() + 1))
@@ -301,6 +327,12 @@ def _scan_line(
                 continue
             token = m.group(0)
             if rule_id == "RAW_MAC_HEX12" and token.isdigit():
+                continue
+            if (
+                rule_id == "RAW_MAC_COLON"
+                and display_path.endswith(".py")
+                and token.replace("-", ":").upper() in PY_PLACEHOLDER_MACS
+            ):
                 continue
             findings.append(Finding(rule_id, "mac", display_path, line_no, m.start() + 1))
 

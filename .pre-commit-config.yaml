@@ -1,0 +1,60 @@
+# CTIN Smart WiFi Marketing (SWM) — Fast Local Pre-Commit Hooks
+# Decisions: 1A, 2A, 3A, 4A (keeps pre-commit < 5s; mypy & pytest run in CI).
+# Install:   pre-commit install
+# Run all:   pre-commit run --all-files
+
+minimum_pre_commit_version: "4.0.0"
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^Planning/docs/
+      - id: end-of-file-fixer
+        exclude: ^Planning/docs/
+      - id: check-yaml
+        exclude: ^Planning/docs/
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+        exclude: ^Planning/docs/
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+        files: \.(sh|sh\.template)$
+      - id: detect-private-key
+        exclude: ^(tests/|Planning/docs/)
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: ["--config=backend/pyproject.toml", "--fix", "--exit-non-zero-on-fix"]
+        files: ^(backend/|tests/|infra/scripts/).*\.py$
+      - id: ruff-format
+        args: ["--config=backend/pyproject.toml"]
+        files: ^(backend/|tests/|infra/scripts/).*\.py$
+
+  - repo: local
+    hooks:
+      - id: swm-forbid-env-and-key-files
+        name: Block real .env and TLS key/cert files (INV-4 / Planning/06 §5.2)
+        language: fail
+        entry: "Blocked: real .env or TLS private key/cert files must never be committed (INV-4 / Planning/06 §5.2)."
+        files: (?i)(^|/)(\.env(\.(?!example$|template$).*)?|.*\.(pem|key|crt|p12|pfx))$
+
+      - id: swm-inv5-zero-vendor-branching
+        name: Check zero vendor branching outside adapters/ (INV-5 / TC-CP1-11)
+        language: python
+        entry: python infra/scripts/check_zero_vendor_branching.py backend/src/swm
+        pass_filenames: false
+        files: ^backend/src/swm/.*\.py$
+
+      - id: swm-inv4-redaction-staged
+        name: Check redaction on staged files (INV-4 / Planning/06 §5.2)
+        language: python
+        entry: python infra/scripts/check_redaction.py
+        pass_filenames: true
+        types: [text]
+        exclude: ^(tests/|Planning/docs/)

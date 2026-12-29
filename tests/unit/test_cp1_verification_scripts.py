@@ -461,10 +461,53 @@ def test_redaction_avoids_config_and_source_false_positives(tmp_path: Path) -> N
 
     py_sample = tmp_path / "helper.py"
     py_sample.write_text(
-        "attempt_token = request.headers\nTOKEN_EXPIRED = 'TOKEN_EXPIRED'\n",
+        "\n".join(
+            [
+                "attempt_token = request.headers",
+                "TOKEN_EXPIRED = 'TOKEN_EXPIRED'",
+                "def check(raw_token: str) -> None:",
+                '    val = raw_data.get("attempt_token", "")',
+                "    password_part = ref.split(':', 1)[0]",
+                '    _DEV_TOKEN = "dev-only-test-token-marker"',
+                '    _DOC_MAC = "AA:BB:CC:DD:EE:FF"',
+                '    _REDACTED_MAC = "02:00:00:00:00:00"',
+                "    csrf_secret_key = (",
+                "        None",
+                "    )",
+                "",
+            ]
+        ),
         encoding="utf-8",
     )
     assert _run_py(REDACTION_SCRIPT, str(py_sample)).returncode == 0
+
+    sh_fp = tmp_path / "shell_fp.sh"
+    sh_fp.write_text(
+        "\n".join(
+            [
+                'RADIUS_PASS="${RADIUS_DB_PASSWORD:-}"',
+                'secret="$(tr -d \'\\r\\n\' < "$SECRET_FILE")"',
+                'local check_secret="buildcheckstatussecret"',
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    assert _run_py(REDACTION_SCRIPT, str(sh_fp)).returncode == 0
+
+    md_fp = tmp_path / "runbook_fp.md"
+    md_fp.write_text("Fields: (`password=<attempt_id>`)\n", encoding="utf-8")
+    assert _run_py(REDACTION_SCRIPT, str(md_fp)).returncode == 0
+
+    # Ensure trailing punctuation does NOT bypass real secret detection
+    real_paren = tmp_path / "real_paren.md"
+    real_paren.write_text("password=SuperRealSecret99)\n", encoding="utf-8")
+    assert _run_py(REDACTION_SCRIPT, str(real_paren)).returncode == 1
+
+    # Ensure non-Python files still flag placeholder-looking MACs when raw
+    non_py_mac = tmp_path / "raw_mac.conf"
+    non_py_mac.write_text("client_mac=AA:BB:CC:DD:EE:FF\n", encoding="utf-8")
+    assert _run_py(REDACTION_SCRIPT, str(non_py_mac)).returncode == 1
 
 
 def test_redaction_flags_real_env_file(tmp_path: Path) -> None:
