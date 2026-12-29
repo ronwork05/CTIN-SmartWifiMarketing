@@ -60,7 +60,7 @@ known-first-party = ["swm"]
 
 [tool.mypy]
 python_version = "3.12"
-mypy_path = ["src", "backend/src", "tests/contract"]
+mypy_path = ["$MYPY_CONFIG_FILE_DIR/src", "$MYPY_CONFIG_FILE_DIR/../tests/contract"]
 explicit_package_bases = true
 strict = true
 warn_unused_configs = true

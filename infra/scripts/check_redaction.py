@@ -119,9 +119,22 @@ SAFE_KEY_SUFFIXES: tuple[str, ...] = (
     "_names",
 )
 
-SHELL_SUBSTITUTION_RE = re.compile(r"^\$(?:\{[^}]+\}|\([^)]+\)|[A-Za-z_0-9]+)$")
-SHELL_BUILD_CHECK_RE = re.compile(r"^build-?check[a-z0-9_-]*$", re.IGNORECASE)
-PY_DEV_ONLY_PLACEHOLDER_RE = re.compile(r"^dev-only-[a-z0-9-]+$")
+SHELL_SUBSTITUTION_RE = re.compile(
+    r"^\$(?:\{(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+)\}|[A-Za-z_][A-Za-z0-9_]*|[0-9]+)$"
+)
+SHELL_PARAM_EXP_RE = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*|[0-9]+)(?::-([^}]*))?\}$")
+SHELL_SAFE_READ_CMDS: frozenset[str] = frozenset(
+    {"tr", "cat", "head", "tail", "sed", "awk", "cut", "base64"}
+)
+SHELL_BUILD_CHECK_PLACEHOLDERS: frozenset[str] = frozenset({"buildcheckstatussecret"})
+PY_KNOWN_DEV_URL_PASSWORDS: frozenset[str] = frozenset({"dev-only-postgres-pass"})
+PY_KNOWN_DEV_SECRET_CONSTANTS: frozenset[str] = frozenset(
+    {
+        "dev-only-app-secret-key-not-for-production-32bytes",
+        "dev-only-internal-aaa-token-not-for-production",
+    }
+)
+MARKDOWN_ANGLE_PLACEHOLDER_RE = re.compile(r"^<[a-z][a-z0-9_-]*>`[),;.]*$")
 PY_IDENT_EXPR_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\[\]]*$")
 PY_ENUM_UPPER_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 PY_PLACEHOLDER_MACS: frozenset[str] = frozenset(
@@ -150,7 +163,7 @@ PY_TYPE_TOKENS: frozenset[str] = frozenset(
     }
 )
 PLACEHOLDER_RE = re.compile(
-    r"^(?:<[^>]+>|\$\{[^}]+\}|\{\{[^}]+\}\}|\$[A-Za-z_][A-Za-z0-9_]*|"
+    r"^(?:<[^>]+>|\$\{(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+)\}|\{\{[^}]+\}\}|\$[A-Za-z_][A-Za-z0-9_]*|"
     r"\[REDACTED[^\]]*\]|CHANGE_ME[A-Za-z0-9_-]*|\*{2,}|redacted|none|null|true|false)$",
     re.IGNORECASE,
 )
@@ -185,11 +198,12 @@ def _is_placeholder(value: str) -> bool:
         return True
     if stripped.startswith("<") and stripped.endswith(">"):
         return True
-    angle_trimmed = stripped.rstrip("`),;.")
-    if angle_trimmed.startswith("<") and angle_trimmed.endswith(">"):
+    if MARKDOWN_ANGLE_PLACEHOLDER_RE.fullmatch(stripped):
         return True
-    if stripped.startswith("${") and stripped.endswith("}"):
-        return True
+    param_match = SHELL_PARAM_EXP_RE.fullmatch(stripped)
+    if param_match is not None:
+        default_val = param_match.group(2)
+        return default_val is None or _is_placeholder(default_val)
     if stripped.startswith("{{") and stripped.endswith("}}"):
         return True
     if stripped.upper().startswith("[REDACTED"):
@@ -204,6 +218,84 @@ def _is_safe_key(key: str) -> bool:
     if lowered in SAFE_HASH_KEYS:
         return True
     return lowered.endswith(SAFE_KEY_SUFFIXES)
+
+
+def _is_safe_shell_param_default(line_text: str, match_start: int, raw_val: str) -> bool:
+    if line_text[max(0, match_start - 2) : match_start] != "${":
+        return False
+    stripped = raw_val.strip()
+    if not (stripped.startswith("-") and stripped.endswith("}")):
+        return False
+    default_val = stripped[1:-1].strip()
+    return default_val == "" or _is_placeholder(default_val)
+
+
+def _is_safe_shell_command_sub(line_text: str, match_start: int, match_end: int) -> bool:
+    segment = line_text[match_start:match_end]
+    sep_idx = segment.find("=")
+    if sep_idx == -1:
+        sep_idx = segment.find(":")
+    if sep_idx == -1:
+        return False
+
+    pos = match_start + sep_idx + 1
+    while pos < len(line_text) and line_text[pos].isspace():
+        pos += 1
+
+    quoted = False
+    if pos < len(line_text) and line_text[pos] == '"':
+        quoted = True
+        pos += 1
+
+    if not line_text.startswith("$(", pos):
+        return False
+
+    inner_start = pos + 2
+    idx = inner_start
+    depth = 1
+    quote_char: str | None = None
+    while idx < len(line_text) and depth > 0:
+        ch = line_text[idx]
+        if quote_char is not None:
+            if ch == "\\" and quote_char == '"':
+                idx += 2
+                continue
+            if ch == quote_char:
+                quote_char = None
+        elif ch in {"'", '"'}:
+            quote_char = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                break
+        idx += 1
+
+    if depth != 0 or quote_char is not None:
+        return False
+
+    inner = line_text[inner_start:idx].strip()
+    after_pos = idx + 1
+    if quoted:
+        if after_pos >= len(line_text) or line_text[after_pos] != '"':
+            return False
+        after_pos += 1
+
+    trailing = line_text[after_pos:].lstrip()
+    if trailing and not trailing.startswith("#"):
+        return False
+
+    if not inner or re.search(r"(?:^|[|;&])\s*(?:echo|printf)\b", inner):
+        return False
+
+    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", inner):
+        return True
+
+    first_token = inner.split(None, 1)[0]
+    return first_token in SHELL_SAFE_READ_CMDS and bool(
+        re.search(r'<\s*"?\$[A-Za-z_][A-Za-z0-9_]*"?', inner)
+    )
 
 
 def _overlaps_any(start: int, end: int, spans: Sequence[tuple[int, int]]) -> bool:
@@ -265,7 +357,11 @@ def _scan_line(
         password = m.group(1)
         if _is_placeholder(password):
             continue
-        if display_path.endswith(".py") and PY_DEV_ONLY_PLACEHOLDER_RE.fullmatch(password):
+        if (
+            display_path.endswith(".py")
+            and password in PY_KNOWN_DEV_URL_PASSWORDS
+            and ("@localhost:" in m.group(0) or "@127.0.0.1:" in m.group(0))
+        ):
             continue
         findings.append(
             Finding("URL_EMBEDDED_CREDENTIAL", "secret", display_path, line_no, m.start() + 1)
@@ -291,12 +387,9 @@ def _scan_line(
                 continue
             if display_path.endswith(".sh") and (
                 SHELL_SUBSTITUTION_RE.fullmatch(raw_val.strip())
-                or raw_val.strip().startswith("$(")
-                or SHELL_BUILD_CHECK_RE.fullmatch(raw_val.strip())
-                or (
-                    line_text[max(0, m.start() - 2) : m.start()] == "${"
-                    and raw_val.strip().startswith("-")
-                )
+                or _is_safe_shell_command_sub(line_text, m.start(), m.end())
+                or raw_val.strip() in SHELL_BUILD_CHECK_PLACEHOLDERS
+                or _is_safe_shell_param_default(line_text, m.start(), raw_val)
             ):
                 continue
             if raw_val.startswith(
@@ -311,7 +404,7 @@ def _scan_line(
                 or raw_val.rstrip(")") in PY_TYPE_TOKENS
                 or PY_IDENT_EXPR_RE.fullmatch(raw_val)
                 or (PY_ENUM_UPPER_RE.fullmatch(raw_val) and raw_val == key)
-                or PY_DEV_ONLY_PLACEHOLDER_RE.fullmatch(raw_val)
+                or (key.startswith("_DEV_") and raw_val in PY_KNOWN_DEV_SECRET_CONSTANTS)
             ):
                 continue
             findings.append(Finding("KV_SECRET", "secret", display_path, line_no, m.start() + 1))

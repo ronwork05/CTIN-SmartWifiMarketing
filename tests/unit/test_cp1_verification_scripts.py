@@ -468,7 +468,8 @@ def test_redaction_avoids_config_and_source_false_positives(tmp_path: Path) -> N
                 "def check(raw_token: str) -> None:",
                 '    val = raw_data.get("attempt_token", "")',
                 "    password_part = ref.split(':', 1)[0]",
-                '    _DEV_TOKEN = "dev-only-test-token-marker"',
+                '    _DEV_APP_SECRET_KEY = "dev-only-app-secret-key-not-for-production-32bytes"',
+                '    _DEV_DB_URL = "postgresql+asyncpg://swm:dev-only-postgres-pass@localhost:5432/swm_dev"',
                 '    _DOC_MAC = "AA:BB:CC:DD:EE:FF"',
                 '    _REDACTED_MAC = "02:00:00:00:00:00"',
                 "    csrf_secret_key = (",
@@ -486,8 +487,11 @@ def test_redaction_avoids_config_and_source_false_positives(tmp_path: Path) -> N
         "\n".join(
             [
                 'RADIUS_PASS="${RADIUS_DB_PASSWORD:-}"',
+                'DB_PASSWORD="${DB_PASSWORD:-<pg-pass>}"',
                 'secret="$(tr -d \'\\r\\n\' < "$SECRET_FILE")"',
+                'status_secret="$(generate_status_secret)"',
                 'local check_secret="buildcheckstatussecret"',
+                'local status_secret="${13}"',
                 "",
             ]
         ),
@@ -508,6 +512,75 @@ def test_redaction_avoids_config_and_source_false_positives(tmp_path: Path) -> N
     non_py_mac = tmp_path / "raw_mac.conf"
     non_py_mac.write_text("client_mac=AA:BB:CC:DD:EE:FF\n", encoding="utf-8")
     assert _run_py(REDACTION_SCRIPT, str(non_py_mac)).returncode == 1
+
+
+@pytest.mark.parametrize(
+    ("filename", "line", "expected_rule"),
+    [
+        # Finding 1: shell ${NAME:-default} with literal secret
+        ("f1_quoted.sh", 'DB_PASSWORD="${DB_PASSWORD:-hunter2}"\n', "KV_SECRET"),
+        ("f1_unquoted.sh", "DB_PASSWORD=${DB_PASSWORD:-hunter2}\n", "KV_SECRET"),
+        # Finding 2: shell $(...) command substitution containing literal secret
+        ("f2_unquoted.sh", "password=$(printf hunter2)\n", "KV_SECRET"),
+        ("f2_quoted.sh", 'password="$(printf hunter2)"\n', "KV_SECRET"),
+        ("f2_echo.sh", 'password="$(echo hunter2)"\n', "KV_SECRET"),
+        # Finding 3: shell build-check / buildcheck prefix tokens
+        ("f3_hyphen.sh", "TOKEN=build-check-9f8e7d6c5b4a\n", "KV_SECRET"),
+        ("f3_plain.sh", "TOKEN=buildcheck-prod-secret\n", "KV_SECRET"),
+        # Finding 6: angle-bracketed secrets followed by punctuation
+        ("f6_upper.conf", "password=<ActualSecret>)\n", "KV_SECRET"),
+        ("f6_lower.md", "password=<actualsecret>)\n", "KV_SECRET"),
+        # Finding 7: Python dev-only-* credentials and non-local URL passwords
+        ("f7_token.py", 'api_token = "dev-only-live-token-9f8e7d"\n', "KV_SECRET"),
+        ("f7_dev_var.py", '_DEV_API_TOKEN = "dev-only-other-secret"\n', "KV_SECRET"),
+        (
+            "f7_url.py",
+            'url = "postgresql://u:dev-only-real-pass@prod.db:5432/app"\n',
+            "URL_EMBEDDED_CREDENTIAL",
+        ),
+    ],
+)
+def test_redaction_regression_review_findings(
+    tmp_path: Path, filename: str, line: str, expected_rule: str
+) -> None:
+    target = tmp_path / filename
+    target.write_text(line, encoding="utf-8")
+    res = _run_py(REDACTION_SCRIPT, str(target), "--format", "json")
+    assert res.returncode == 1, res.stdout + res.stderr
+    payload = json.loads(res.stdout)
+    assert any(f["rule_id"] == expected_rule for f in payload["findings"]), payload
+
+
+def test_ci_workflow_has_pull_requests_read_permission() -> None:
+    ci_path = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+    lines = ci_path.read_text(encoding="utf-8").splitlines()
+    perms: dict[str, str] = {}
+    in_perms = False
+    for line in lines:
+        if line == "permissions:":
+            in_perms = True
+            continue
+        if in_perms:
+            if line and not line.startswith(" "):
+                break
+            stripped = line.strip()
+            if stripped and ":" in stripped and not stripped.startswith("#"):
+                k, v = stripped.split(":", 1)
+                perms[k.strip()] = v.strip()
+    assert perms.get("contents") == "read"
+    assert perms.get("pull-requests") == "read"
+
+
+def test_mypy_path_entries_resolve_relative_to_backend_pyproject() -> None:
+    import tomllib
+
+    backend_dir = REPO_ROOT / "backend"
+    data = tomllib.loads((backend_dir / "pyproject.toml").read_text(encoding="utf-8"))
+    mypy_paths = data["tool"]["mypy"]["mypy_path"]
+    assert isinstance(mypy_paths, list) and mypy_paths
+    for raw_entry in mypy_paths:
+        resolved = Path(raw_entry.replace("$MYPY_CONFIG_FILE_DIR", str(backend_dir))).resolve()
+        assert resolved.is_dir(), f"mypy_path entry does not exist: {raw_entry} -> {resolved}"
 
 
 def test_redaction_flags_real_env_file(tmp_path: Path) -> None:
