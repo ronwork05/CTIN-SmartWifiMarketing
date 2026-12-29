@@ -132,7 +132,7 @@ def test_utc_time_helpers_and_drift_check() -> None:
     now = utc_now()
     assert now.tzinfo == UTC
 
-    naive = datetime(2026, 12, 17, 10, 0, 0)
+    naive = datetime(2026, 12, 17, 10, 0, 0)  # noqa: DTZ001
     with pytest.raises(ValueError, match="Naive datetime"):
         ensure_utc(naive)
 

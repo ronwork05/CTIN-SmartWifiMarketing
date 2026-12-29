@@ -137,7 +137,7 @@ def test_utc_datetime_type_rejects_naive_and_normalizes_to_utc() -> None:
     utc_type = UTCDateTime()
     dialect = postgresql.dialect()  # type: ignore[no-untyped-call]
     with pytest.raises(ValueError, match="Naive datetime"):
-        utc_type.process_bind_param(datetime(2026, 12, 17, 10, 0, 0), dialect)
+        utc_type.process_bind_param(datetime(2026, 12, 17, 10, 0, 0), dialect)  # noqa: DTZ001
     ict = timezone(timedelta(hours=7))
     bound = utc_type.process_bind_param(datetime(2026, 12, 17, 17, 30, tzinfo=ict), dialect)
     assert bound == datetime(2026, 12, 17, 10, 30, tzinfo=UTC)

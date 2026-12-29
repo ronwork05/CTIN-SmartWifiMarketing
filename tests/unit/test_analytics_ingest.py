@@ -422,7 +422,7 @@ async def test_snapshot_preservation_utc_normalization_and_skew_quarantine() -> 
 
     # Naive datetime must be rejected fail-closed.
     with pytest.raises(ValueError, match="Naive datetime"):
-        _base_event(source_event_id="naive-1", occurred_at=datetime(2026, 12, 17, 10, 0, 0))
+        _base_event(source_event_id="naive-1", occurred_at=datetime(2026, 12, 17, 10, 0, 0))  # noqa: DTZ001
 
     # Future skew beyond max_future_skew_seconds must be quarantined.
     skew_result = await ingest.record(

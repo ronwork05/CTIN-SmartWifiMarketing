@@ -40,6 +40,7 @@ swm = ["templates/**/*", "static/**/*"]
 pythonpath = ["src", ".."]
 testpaths = ["../tests"]
 addopts = "-q"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 target-version = "py312"
@@ -47,7 +48,7 @@ line-length = 100
 src = ["src", "alembic", "../tests", "../infra/scripts"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "S", "N"]
+select = ["E", "F", "I", "UP", "B", "SIM", "S", "N", "DTZ", "RUF100", "PIE", "C4"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]

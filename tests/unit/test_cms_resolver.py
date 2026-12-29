@@ -387,7 +387,8 @@ async def test_missing_inactive_or_duplicate_default_campaign_fails_closed() -> 
     # Naive now rejected
     with pytest.raises(CampaignResolutionError):
         await CampaignResolver(InMemoryCampaignRepository([d1])).resolve(
-            _target(), now=datetime(2026, 12, 17, 8, 0, 0)
+            _target(),
+            now=datetime(2026, 12, 17, 8, 0, 0),  # noqa: DTZ001
         )
 
 
@@ -555,7 +556,7 @@ async def test_malformed_unrelated_regular_campaign_is_isolated_and_logged() -> 
         bad_naive_ts = _candidate(
             name="BadNaive",
             priority=97,
-            activated_at=datetime(2026, 12, 17, 1, 0, 0),
+            activated_at=datetime(2026, 12, 17, 1, 0, 0),  # noqa: DTZ001
         )
         valid_campaign = _candidate(name="ValidCampaign", priority=10)
 
