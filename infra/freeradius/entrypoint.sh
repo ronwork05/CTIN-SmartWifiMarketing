@@ -88,7 +88,11 @@ require_non_placeholder() {
     local lower_val
     lower_val="$(printf '%s' "$val" | tr '[:upper:]' '[:lower:]')"
     if [[ "$val" == *'<'* || "$val" == *'>'* || \
-          "$lower_val" == *'replace-with-'* || \
+          "$lower_val" == *'replace-with'* || \
+          "$lower_val" == *'replace_with'* || \
+          "$lower_val" == *'replace-me'* || \
+          "$lower_val" == *'replace_me'* || \
+          "$lower_val" == *'dev-only'* || \
           "$lower_val" == *'changeme'* || \
           "$lower_val" == *'placeholder'* ]]; then
         die "${name} contains an unresolved placeholder or disallowed marker."
@@ -221,7 +225,7 @@ main() {
     validate_client_ip "$RADIUS_CLIENT_IP"
     validate_no_injection "SWM_INTERNAL_AAA_URL" "$internal_aaa_url"
     validate_int_range "POSTGRES_PORT" "$POSTGRES_PORT" 1 65535
-    validate_int_range "SWM_GRANT_WINDOW_SECONDS" "$grant_window_s" 1 3600
+    validate_int_range "SWM_GRANT_WINDOW_SECONDS" "$grant_window_s" 15 600
     validate_int_range "RADIUS_SESSION_TIMEOUT_SECONDS" "$session_timeout_s" 60 86400
 
     if [[ "$req_msg_auth" != "yes" && "$req_msg_auth" != "no" ]]; then

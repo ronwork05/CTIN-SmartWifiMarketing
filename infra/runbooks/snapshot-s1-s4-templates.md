@@ -113,7 +113,7 @@ sha256sum /secure-backups/cp1/swm-net-cp1-<YYYYMMDD>-<HHMM>Z-01.tar.gz
 timedatectl status > /secure-backups/cp1/s3/timedatectl.txt
 git rev-parse HEAD > /secure-backups/cp1/s3/git-commit.txt
 docker compose -f infra/docker-compose.yml images > /secure-backups/cp1/s3/docker-images.txt
-tar -czf /secure-backups/cp1/swm-vm-cp1-<YYYYMMDD>-<HHMM>Z-01.tar.gz \
+tar --exclude='infra/nginx/certs' -czf /secure-backups/cp1/swm-vm-cp1-<YYYYMMDD>-<HHMM>Z-01.tar.gz \
     infra/docker-compose.yml infra/nginx infra/freeradius \
     /secure-backups/cp1/s3/timedatectl.txt /secure-backups/cp1/s3/git-commit.txt /secure-backups/cp1/s3/docker-images.txt
 sha256sum /secure-backups/cp1/swm-vm-cp1-<YYYYMMDD>-<HHMM>Z-01.tar.gz
@@ -134,7 +134,7 @@ docker compose -f infra/docker-compose.yml exec -T backend alembic current \
 
 # 2. Dump PostgreSQL (custom format, không in password ra CLI/log)
 docker compose -f infra/docker-compose.yml exec -T postgres \
-    pg_dump -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -Fc \
+    sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' \
     > /secure-backups/cp1/swm-db-cp1-<YYYYMMDD>-<HHMM>Z-01.dump
 
 # 3. Tính checksum SHA-256
@@ -143,14 +143,14 @@ sha256sum /secure-backups/cp1/swm-db-cp1-<YYYYMMDD>-<HHMM>Z-01.dump \
 
 # 4. Bắt buộc cho Golden Snapshot: thử pg_restore vào DB tạm và xác minh 10 bảng CP1
 docker compose -f infra/docker-compose.yml exec -T postgres \
-    createdb -U "${POSTGRES_USER}" swm_restore_verify
+    sh -c 'createdb -U "$POSTGRES_USER" swm_restore_verify'
 docker compose -f infra/docker-compose.yml exec -T postgres \
-    pg_restore -U "${POSTGRES_USER}" -d swm_restore_verify --no-owner --exit-on-error \
+    sh -c 'pg_restore -U "$POSTGRES_USER" -d swm_restore_verify --no-owner --exit-on-error' \
     < /secure-backups/cp1/swm-db-cp1-<YYYYMMDD>-<HHMM>Z-01.dump
 docker compose -f infra/docker-compose.yml exec -T postgres \
-    psql -U "${POSTGRES_USER}" -d swm_restore_verify -c "\dt"
+    sh -c 'psql -U "$POSTGRES_USER" -d swm_restore_verify -c "\dt"'
 docker compose -f infra/docker-compose.yml exec -T postgres \
-    dropdb -U "${POSTGRES_USER}" swm_restore_verify
+    sh -c 'dropdb -U "$POSTGRES_USER" swm_restore_verify'
 ```
 
 ---

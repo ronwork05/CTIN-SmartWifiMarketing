@@ -14,7 +14,7 @@
 ## 1. Checklist Tiền điều kiện trước khi Dựng Stack trên `VM_Lab`
 
 - [ ] Đã lưu **Snapshot S3 nền sạch** của `VM_Lab` tại Hypervisor và ghi `Snapshot Register` ngoài repo.
-- [ ] Đã sao chép `swm-lab-private/infra/.env` (đủ `46/46` biến `SWM_*`, `GUEST_VLAN_ID=ap-nat`, không còn placeholder `<...>`) vào `infra/.env` trên `VM_Lab` với quyền `chmod 600 infra/.env`.
+- [ ] Đã sao chép `swm-lab-private/infra/.env` (đủ `50/50` biến `SWM_*`, `GUEST_VLAN_ID=ap-nat`, không còn placeholder `<...>`) vào `infra/.env` trên `VM_Lab` với quyền `chmod 600 infra/.env`.
 - [ ] Khuyến nghị đặt `NGINX_BIND_ADDRESS=<lab-ip>` và `RADIUS_BIND_ADDRESS=<lab-ip>` trong `infra/.env` (phối hợp lọc `DOCKER-USER` trước khi mở lưu lượng thật).
 - [ ] Đã đặt chứng chỉ TLS hợp lệ (`portal.crt` và `portal.key` quyền `0600`) vào `infra/nginx/certs/` trên `VM_Lab` (ngoài Git).
 - [ ] Đã xác minh đồng hồ `VM_Lab` là `Etc/UTC` (`timedatectl status`) và NTP đồng bộ (`System clock synchronized: yes`).
@@ -38,23 +38,17 @@ docker compose -f infra/docker-compose.yml up -d --build
 docker compose -f infra/docker-compose.yml ps
 
 # 4. Chạy Alembic migration m001_cp1_foundation + seed CP1 giả lập
-# (Lưu ý: backend/Dockerfile không đóng gói thư mục alembic/, vì vậy chạy qua
-#  image swm-lab-backend có mount ./backend vào /workspace/backend:ro)
-docker run --rm --network swm-lab_swm_internal \
-    -v "$(pwd)/backend:/workspace/backend:ro" -w /workspace/backend \
-    -e TZ=Etc/UTC -e SWM_DATABASE_URL="${SWM_DATABASE_URL}" -e ALEMBIC_DATABASE_URL="${SWM_DATABASE_URL}" \
-    swm-lab-backend sh -c 'alembic -c alembic.ini upgrade head && alembic -c alembic.ini current'
+# (backend/Dockerfile đóng gói sẵn alembic.ini và alembic/ để chạy trực tiếp trong container)
+docker compose -f infra/docker-compose.yml exec -T backend \
+    sh -c 'alembic -c alembic.ini upgrade head && alembic -c alembic.ini current'
 
-# 5. Xác minh 10 bảng CP1 và dữ liệu seed (kỳ vọng: 1 tenant, 1 location, 1 AP22, 1 default campaign, 1 revision)
+# 5. Xác minh 10 bảng CP1, quyền swm_radius_reader và dữ liệu seed
 docker compose -f infra/docker-compose.yml exec -T postgres \
-    psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -c "\dt"
+    sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\dt"'
 docker compose -f infra/docker-compose.yml exec -T postgres \
-    psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -c \
-    "SELECT 'tenants' AS tbl, count(*) FROM tenants
-     UNION ALL SELECT 'locations', count(*) FROM locations
-     UNION ALL SELECT 'access_points', count(*) FROM access_points
-     UNION ALL SELECT 'campaigns', count(*) FROM campaigns
-     UNION ALL SELECT 'campaign_revisions', count(*) FROM campaign_revisions;"
+    sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT table_name, privilege_type FROM information_schema.role_table_grants WHERE grantee = '\''swm_radius_reader'\'' ORDER BY table_name;"'
+docker compose -f infra/docker-compose.yml exec -T postgres \
+    sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT '\''tenants'\'' AS tbl, count(*) FROM tenants UNION ALL SELECT '\''locations'\'', count(*) FROM locations UNION ALL SELECT '\''access_points'\'', count(*) FROM access_points UNION ALL SELECT '\''campaigns'\'', count(*) FROM campaigns UNION ALL SELECT '\''campaign_revisions'\'', count(*) FROM campaign_revisions;"'
 ```
 
 ---
@@ -87,7 +81,7 @@ bash infra/scripts/verify_portal_url.sh \
 - [x] Ghi lại chính xác danh sách **8 tham số redirect** từ AP22 (`cmd`, `mac`, `network`, `ip`, `apmac`, `site`, `post`, `url`) — đã xác minh khớp 100% `HpeInstantOnAdapter.parse_entry_request()` (che MAC/IP/site trước khi ghi tài liệu).
 - [x] Xác minh host `post` thực tế khớp `captive-2022.aio.cloudauth.net` và path `/cgi-bin/login`.
 - [x] Kiểm tra **Allowed Domains** trên HPE Cloud Portal: chỉ cần `<portal-domain>`, bước `HTML_FORM_POST` tới `captive-2022.aio.cloudauth.net` hoạt động bình thường trên AP22 Firmware `3.4.2.0`.
-- [x] Xác minh tên trường form & định dạng credential một lần (`cmd=authenticate`, `user=<attempt_id>`, `password=<attempt_id>`) — AP22 đã gửi `Access-Request` khớp DB và FreeRADIUS trả `Login OK`.
+- [x] Xác minh tên trường form & định dạng credential một lần (`cmd=authenticate`, `user=<attempt_id>`, `password=<attempt_token>`) — AP22 đã gửi `Access-Request` khớp DB và FreeRADIUS trả `Login OK`.
 - [x] Xác minh gói RADIUS `Access-Request`/`Access-Accept` (`UDP 1812`) & `Accounting Start` (`UDP 1813`): **phát hiện thực nghiệm bắt buộc phải đính kèm `&Message-Authenticator := 0x00` trong `post-auth` và `Post-Auth-Type REJECT`** (`infra/freeradius/sites-available/default.template`) khi bật `Require RADIUS Message-Authenticator` trên Cloud Portal. Đã vá, rebuild và kiểm chứng `PENDING -> ACTIVE (FRESH)`.
 - **Quy tắc xử lý nếu khác giả định:** Cập nhật ngay `backend/src/swm/adapters/hpe_instant_on.py`, chạy lại toàn bộ `CP1-16` (`pytest`, `ruff`, `mypy`, `check_zero_vendor_branching.py = 0`) và `docker compose up -d --build backend` **trước khi** chuyển sang Nhóm 7.
 

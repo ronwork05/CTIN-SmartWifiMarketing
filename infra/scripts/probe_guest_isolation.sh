@@ -337,7 +337,9 @@ check_dns_allowed() {
         return 0
     fi
     if [[ -n "${domain}" ]] && command -v dig >/dev/null 2>&1; then
-        if dig +time="${TIMEOUT_SECONDS}" +tries=1 +short "@${host}" "${domain}" | grep -q .; then
+        local dig_out=""
+        dig_out="$(dig +time="${TIMEOUT_SECONDS}" +tries=1 +short "@${host}" "${domain}" 2>/dev/null || true)"
+        if [[ -n "${dig_out}" ]]; then
             record_result "PASS" "ALLOWED" "${host}:53 (Lab DNS ${domain})" "udp" "DNS lookup succeeded"
         else
             record_result "FAIL" "ALLOWED" "${host}:53 (Lab DNS ${domain})" "udp" "DNS lookup failed"

@@ -98,8 +98,8 @@ accounting {
 				VALUES ('%{Acct-Session-Id}', '%{Acct-Unique-Session-Id}', '%{SQL-User-Name}', \
 				'%{%{NAS-IP-Address}:-%{Packet-Src-IP-Address}}', '%{%{NAS-Port-Id}:-%{NAS-Port}}', \
 				${....event_timestamp}, ${....event_timestamp}, 0, 0, 0, \
-				encode(sha256(convert_to(lower('%{Called-Station-Id}'), 'UTF8')), 'hex'), \
-				encode(sha256(convert_to(lower('%{Calling-Station-Id}'), 'UTF8')), 'hex')) \
+				encode(sha256(convert_to(lower(NULLIF('%{Called-Station-Id}', '')), 'UTF8')), 'hex'), \
+				encode(sha256(convert_to(lower(NULLIF('%{Calling-Station-Id}', '')), 'UTF8')), 'hex')) \
 				ON CONFLICT (acctuniqueid) DO UPDATE SET \
 				acctstarttime = COALESCE(${....acct_table1}.acctstarttime, EXCLUDED.acctstarttime), \
 				acctupdatetime = EXCLUDED.acctupdatetime"
@@ -117,8 +117,8 @@ accounting {
 				${....event_timestamp}, '%{%{Acct-Session-Time}:-0}'::bigint, \
 				'%{%{Acct-Input-Gigawords}:-0}'::bigint * 4294967296 + '%{%{Acct-Input-Octets}:-0}'::bigint, \
 				'%{%{Acct-Output-Gigawords}:-0}'::bigint * 4294967296 + '%{%{Acct-Output-Octets}:-0}'::bigint, \
-				encode(sha256(convert_to(lower('%{Called-Station-Id}'), 'UTF8')), 'hex'), \
-				encode(sha256(convert_to(lower('%{Calling-Station-Id}'), 'UTF8')), 'hex')) \
+				encode(sha256(convert_to(lower(NULLIF('%{Called-Station-Id}', '')), 'UTF8')), 'hex'), \
+				encode(sha256(convert_to(lower(NULLIF('%{Calling-Station-Id}', '')), 'UTF8')), 'hex')) \
 				ON CONFLICT (acctuniqueid) DO UPDATE SET \
 				acctupdatetime = EXCLUDED.acctupdatetime, \
 				acctsessiontime = EXCLUDED.acctsessiontime, \
@@ -138,8 +138,8 @@ accounting {
 				${....event_timestamp}, ${....event_timestamp}, '%{%{Acct-Session-Time}:-0}'::bigint, \
 				'%{%{Acct-Input-Gigawords}:-0}'::bigint * 4294967296 + '%{%{Acct-Input-Octets}:-0}'::bigint, \
 				'%{%{Acct-Output-Gigawords}:-0}'::bigint * 4294967296 + '%{%{Acct-Output-Octets}:-0}'::bigint, \
-				encode(sha256(convert_to(lower('%{Called-Station-Id}'), 'UTF8')), 'hex'), \
-				encode(sha256(convert_to(lower('%{Calling-Station-Id}'), 'UTF8')), 'hex'), \
+				encode(sha256(convert_to(lower(NULLIF('%{Called-Station-Id}', '')), 'UTF8')), 'hex'), \
+				encode(sha256(convert_to(lower(NULLIF('%{Calling-Station-Id}', '')), 'UTF8')), 'hex'), \
 				'%{Acct-Terminate-Cause}') \
 				ON CONFLICT (acctuniqueid) DO UPDATE SET \
 				acctupdatetime = EXCLUDED.acctupdatetime, \
