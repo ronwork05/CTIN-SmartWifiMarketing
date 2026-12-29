@@ -8,7 +8,15 @@
         "agency-backend-architect",
         "agency-security-architect",
         "agency-privacy-engineer",
-        "agency-database-optimizer"
+        "agency-database-optimizer",
+        "agency-frontend-developer",
+        "agency-api-tester",
+        "agency-sre",
+        "agency-ux-architect",
+        "agency-evidence-collector",
+        "agency-network-engineer",
+        "agency-data-engineer",
+        "agency-code-reviewer"
       ]
     }
   ]

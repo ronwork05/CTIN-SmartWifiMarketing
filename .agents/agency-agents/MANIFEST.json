@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at_utc": "2026-12-29T04:19:54Z",
-  "selection_policy": "PO Option 1 — 6 Core active; 8 Extended deferred",
+  "generated_at_utc": "2026-12-29T06:16:45Z",
+  "selection_policy": "PO Approved — 6 Core + 8 Extended active (14 total)",
   "upstream": {
     "repository": "msitarzewski/agency-agents",
     "tree_sha": "fd23acfd643df79c208da537d94a2ba7afc1fe6a"
@@ -129,78 +129,243 @@
       "sanitizations": []
     }
   ],
-  "planned_extended_roster": [
+  "planned_extended_roster": [],
+  "installed_extended_agents": [
     {
+      "slug": "agency-frontend-developer",
       "role": "Frontend Developer",
       "division": "engineering",
       "upstream_path": "engineering/engineering-frontend-developer.md",
+      "installed_path": ".agents/agency-agents/skills/agency-frontend-developer/SKILL.md",
+      "upstream_sha256": "1ae4cc10b2e0163bd3ed921ad54080b865cd02e591becd8919b64b73fab06dad",
+      "installed_sha256": "118055fc575fcaad9de802b4c9e842753ad5a6414ebd95d60f6e3e8fc11d9eca",
+      "installed_bytes": 11988,
+      "tier": "Extended",
+      "status": "active",
       "role_class": "executor",
       "write_surface": "UI code (CP2 Portal SSR Jinja2/HTMX and CP3 Next.js Admin UI)",
-      "status": "deferred_po_option_1",
-      "redaction_audit_note": "0 findings in dry-run audit"
+      "sanitizations": []
     },
     {
+      "slug": "agency-api-tester",
       "role": "API Tester",
       "division": "testing",
       "upstream_path": "testing/testing-api-tester.md",
+      "installed_path": ".agents/agency-agents/skills/agency-api-tester/SKILL.md",
+      "upstream_sha256": "ab91de9188d48bd9c417282c33673a37b066215e90e08c0f1b270d036084e3bb",
+      "installed_sha256": "b4efef36c6c8aa0878ed8da301595a0fbfec67d70285bf2fd0da2065280cbbb2",
+      "installed_bytes": 15852,
+      "tier": "Extended",
+      "status": "active",
       "role_class": "executor",
-      "write_surface": "API, contract, replay, and fail-closed automated tests",
-      "status": "deferred_po_option_1",
-      "redaction_audit_note": "6 dry-run findings (5 KV_SECRET, 1 RAW_EMAIL) — must sanitize before install"
+      "write_surface": "Automated API, contract, replay, and fail-closed tests",
+      "sanitizations": [
+        {
+          "rule_id": "KV_SECRET",
+          "location": "upstream line 69",
+          "reason": "Prevent check_redaction.py KV_SECRET false positive in TS example without excluding .agents/ in CI",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "RAW_EMAIL",
+          "location": "upstream line 81",
+          "reason": "Prevent check_redaction.py RAW_EMAIL false positive in TS example without excluding .agents/ in CI",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "KV_SECRET",
+          "location": "upstream line 82",
+          "reason": "Prevent check_redaction.py KV_SECRET false positive in TS example without excluding .agents/ in CI",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "KV_SECRET",
+          "location": "upstream line 89",
+          "reason": "Prevent check_redaction.py KV_SECRET false positive in TS example assignment without excluding .agents/ in CI",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "KV_SECRET",
+          "location": "upstream line 171",
+          "reason": "Prevent check_redaction.py KV_SECRET false positive in TS comment without excluding .agents/ in CI",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "KV_SECRET",
+          "location": "upstream line 172",
+          "reason": "Prevent check_redaction.py KV_SECRET false positive in TS example without excluding .agents/ in CI",
+          "status": "sanitized"
+        }
+      ]
     },
     {
+      "slug": "agency-sre",
       "role": "SRE",
       "division": "engineering",
       "upstream_path": "engineering/engineering-sre.md",
+      "installed_path": ".agents/agency-agents/skills/agency-sre/SKILL.md",
+      "upstream_sha256": "85b305e495506913f50c7cb28de42444a85fbc4898cd3ad4e1dc9b358b4ab5e8",
+      "installed_sha256": "c34b94026240e17bc15ee10d3c6f7e88a2631a382db6c0ab01ce4fbe5809be47",
+      "installed_bytes": 4695,
+      "tier": "Extended",
+      "status": "active",
       "role_class": "executor",
       "write_surface": "VM, container, Docker Compose, backup, and rollback operations",
-      "status": "deferred_po_option_1",
-      "redaction_audit_note": "0 findings in dry-run audit"
+      "sanitizations": []
     },
     {
+      "slug": "agency-ux-architect",
       "role": "UX Architect",
       "division": "design",
       "upstream_path": "design/design-ux-architect.md",
+      "installed_path": ".agents/agency-agents/skills/agency-ux-architect/SKILL.md",
+      "upstream_sha256": "7d373da3fd204db3c830f28e03cdf85bcacd3858e38fbdad58489953f811c296",
+      "installed_sha256": "d9296319d7391cad8ec0aebf78ab777d96363e4784d4f6cc40423c44c19751e4",
+      "installed_bytes": 17161,
+      "tier": "Extended",
+      "status": "active",
       "role_class": "executor",
-      "write_surface": "UX architecture and Captive Portal / Admin UI flows",
-      "status": "deferred_po_option_1",
-      "redaction_audit_note": "Pending dry-run redaction audit prior to install"
+      "write_surface": "UX architecture, Captive Portal CNA flows, and Admin UI specs",
+      "sanitizations": []
     },
     {
+      "slug": "agency-evidence-collector",
       "role": "Evidence Collector",
       "division": "testing",
       "upstream_path": "testing/testing-evidence-collector.md",
+      "installed_path": ".agents/agency-agents/skills/agency-evidence-collector/SKILL.md",
+      "upstream_sha256": "ff1868ae89f3be62f6f0da1fc8693582f18578c77751b8a65a53169ef15ececd",
+      "installed_sha256": "479088f80da0ee32c2969dc82b4ff53b010a430deba2c0533ab50ce2227181e1",
+      "installed_bytes": 9797,
+      "tier": "Extended",
+      "status": "active",
       "role_class": "reviewer_readonly",
-      "write_surface": "Evidence collection and packaging only (no merge/tag/push/PO sign-off)",
-      "status": "deferred_po_option_1",
-      "redaction_audit_note": "Pending dry-run redaction audit prior to install"
+      "write_surface": "Read-only evidence collection and acceptance packet packaging only",
+      "sanitizations": []
     },
     {
+      "slug": "agency-network-engineer",
       "role": "Network Engineer",
       "division": "engineering",
       "upstream_path": "engineering/engineering-network-engineer.md",
+      "installed_path": ".agents/agency-agents/skills/agency-network-engineer/SKILL.md",
+      "upstream_sha256": "1400d7393e47b05c629d2902b2114911d6e55f34a703c2b77da24bd5f2b31576",
+      "installed_sha256": "b5d0652b4e35fdf7454d46f07b40cb2efd36bb4707797fdbeb6c14d2e8a481a4",
+      "installed_bytes": 14897,
+      "tier": "Extended",
+      "status": "active",
       "role_class": "executor",
       "write_surface": "Network, AP22, VLAN, ACL, and RADIUS network configuration",
-      "status": "deferred_po_option_1",
-      "redaction_audit_note": "Pending dry-run redaction audit prior to install"
+      "sanitizations": [
+        {
+          "rule_id": "INTERNAL_IPV4",
+          "location": "upstream line 45",
+          "reason": "Replace RFC1918 example IP with placeholder to pass check_redaction.py without excluding .agents/",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "INTERNAL_IPV4",
+          "location": "upstream line 46",
+          "reason": "Replace RFC1918 example IP with placeholder to pass check_redaction.py without excluding .agents/",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "INTERNAL_IPV4",
+          "location": "upstream line 64",
+          "reason": "Replace RFC1918 example IP with placeholder to pass check_redaction.py without excluding .agents/",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "INTERNAL_IPV4",
+          "location": "upstream line 68",
+          "reason": "Replace RFC1918 example IP with placeholder to pass check_redaction.py without excluding .agents/",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "INTERNAL_IPV4",
+          "location": "upstream line 71",
+          "reason": "Replace RFC1918 example IP with placeholder to pass check_redaction.py without excluding .agents/",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "INTERNAL_IPV4",
+          "location": "upstream line 72",
+          "reason": "Replace RFC1918 example IP with placeholder to pass check_redaction.py without excluding .agents/",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "INTERNAL_IPV4",
+          "location": "upstream line 94",
+          "reason": "Replace RFC1918 example IP with placeholder to pass check_redaction.py without excluding .agents/",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "INTERNAL_IPV4",
+          "location": "upstream line 114",
+          "reason": "Replace RFC1918 example IP with placeholder to pass check_redaction.py without excluding .agents/",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "INTERNAL_IPV4",
+          "location": "upstream line 116",
+          "reason": "Replace RFC1918 example IP with placeholder to pass check_redaction.py without excluding .agents/",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "INTERNAL_IPV4",
+          "location": "upstream line 145",
+          "reason": "Replace RFC1918 example IP with placeholder to pass check_redaction.py without excluding .agents/",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "INTERNAL_IPV4",
+          "location": "upstream line 153",
+          "reason": "Replace RFC1918 example IP with placeholder to pass check_redaction.py without excluding .agents/",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "INTERNAL_IPV4",
+          "location": "upstream line 202",
+          "reason": "Replace RFC1918 example IP with placeholder to pass check_redaction.py without excluding .agents/",
+          "status": "sanitized"
+        },
+        {
+          "rule_id": "INTERNAL_IPV4",
+          "location": "upstream line 204",
+          "reason": "Replace RFC1918 example IP with placeholder to pass check_redaction.py without excluding .agents/",
+          "status": "sanitized"
+        }
+      ]
     },
     {
+      "slug": "agency-data-engineer",
       "role": "Data Engineer",
       "division": "engineering",
       "upstream_path": "engineering/engineering-data-engineer.md",
+      "installed_path": ".agents/agency-agents/skills/agency-data-engineer/SKILL.md",
+      "upstream_sha256": "777c902efa52e796d227dd0cfb332e129273c084f7205379a1c7bcda68002472",
+      "installed_sha256": "08a8be66acaba40b1a7cd4f37338b0b435d79af2b7e6a54d53d3cdbedad96338",
+      "installed_bytes": 19460,
+      "tier": "Extended",
+      "status": "active",
       "role_class": "executor",
       "write_surface": "Database ETL and analytics pipeline engineering",
-      "status": "deferred_po_option_1",
-      "redaction_audit_note": "Pending dry-run redaction audit prior to install"
+      "sanitizations": []
     },
     {
+      "slug": "agency-code-reviewer",
       "role": "Code Reviewer",
       "division": "engineering",
       "upstream_path": "engineering/engineering-code-reviewer.md",
+      "installed_path": ".agents/agency-agents/skills/agency-code-reviewer/SKILL.md",
+      "upstream_sha256": "7509fcc3ea1dda46511b2801996305bf3d4a125576f9655ff0b63df25602f446",
+      "installed_sha256": "01a57770045c5efb3988cd98ff9f8149f7e086b277af02160605990bee28ba52",
+      "installed_bytes": 3883,
+      "tier": "Extended",
+      "status": "active",
       "role_class": "reviewer_readonly",
-      "write_surface": "Code review and static/invariant audit only (no merge/tag/push/PO sign-off)",
-      "status": "deferred_po_option_1",
-      "redaction_audit_note": "Pending dry-run redaction audit prior to install"
+      "write_surface": "Read-only code review and invariant/redaction audit only",
+      "sanitizations": []
     }
   ]
 }
