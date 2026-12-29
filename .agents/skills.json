@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "path": ".agents/agency-agents/skills",
+      "include_only": [
+        "agency-devops-automator",
+        "agency-git-workflow-master",
+        "agency-backend-architect",
+        "agency-security-architect",
+        "agency-privacy-engineer",
+        "agency-database-optimizer"
+      ]
+    }
+  ]
+}

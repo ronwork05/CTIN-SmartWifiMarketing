@@ -1,0 +1,206 @@
+{
+  "schema_version": "1.0",
+  "generated_at_utc": "2026-12-29T04:19:54Z",
+  "selection_policy": "PO Option 1 — 6 Core active; 8 Extended deferred",
+  "upstream": {
+    "repository": "msitarzewski/agency-agents",
+    "tree_sha": "fd23acfd643df79c208da537d94a2ba7afc1fe6a"
+  },
+  "constitution_file": "AGENTS.md",
+  "skills_registry": ".agents/skills.json",
+  "governance_rules": {
+    "constitutional_supremacy": "Planning/ (README.md, 00..09, ADR-001..012) and AGENTS.md always override imported agent personas.",
+    "invariants": [
+      "INV-1",
+      "INV-2",
+      "INV-3",
+      "INV-4",
+      "INV-5"
+    ],
+    "single_write_owner_per_surface": "Network Engineer (network/AP22) != SRE (VM/container/rollback) != Data Engineer (DB/ETL) != Frontend Developer (UI code).",
+    "reviewer_vs_executor_separation": "Code Reviewer and Evidence Collector strictly inspect/package evidence only; never self-merge, self-tag, self-push, or sign off on behalf of PO in Planning/06 §6.1.",
+    "redaction_policy": "Zero --exclude exemptions for .agents/ in check_redaction.py; sanitize upstream sample strings directly.",
+    "timestamps": "UTC",
+    "identity_separation": "Never merge Device Visits (client_mac_hash) with Returning Lead (identifier_hash)."
+  },
+  "installed_core_agents": [
+    {
+      "slug": "agency-devops-automator",
+      "role": "DevOps Automator",
+      "division": "engineering",
+      "upstream_path": "engineering/engineering-devops-automator.md",
+      "installed_path": ".agents/agency-agents/skills/agency-devops-automator/SKILL.md",
+      "upstream_sha256": "1b67b3bdc6a076d42281e38bb811250eb04415bb241cdd4c3a7df38ecd20e88b",
+      "installed_sha256": "a53eb8589a592ed1246f3d4ce47fb528cb8533c75a17d32097a25a06bd00f20d",
+      "installed_bytes": 14525,
+      "tier": "Core",
+      "status": "active",
+      "role_class": "executor_or_architect",
+      "write_surface": "CI/CD workflows, container/ops automation, and rollback tooling",
+      "sanitizations": []
+    },
+    {
+      "slug": "agency-git-workflow-master",
+      "role": "Git Workflow Master",
+      "division": "engineering",
+      "upstream_path": "engineering/engineering-git-workflow-master.md",
+      "installed_path": ".agents/agency-agents/skills/agency-git-workflow-master/SKILL.md",
+      "upstream_sha256": "d3f7718f852e03d5cd83a97340550a5b82694547c4b9b22c9e77bb40c1467ba3",
+      "installed_sha256": "268f4ebe1542feab1184b27513fb760944d8c5800a1f7eb6ac9a0ed8aa46a747",
+      "installed_bytes": 4654,
+      "tier": "Core",
+      "status": "active",
+      "role_class": "executor_or_architect",
+      "write_surface": "Branch, commit, and worktree hygiene guidance only (no unilateral merge/tag/push)",
+      "sanitizations": []
+    },
+    {
+      "slug": "agency-backend-architect",
+      "role": "Backend Architect",
+      "division": "engineering",
+      "upstream_path": "engineering/engineering-backend-architect.md",
+      "installed_path": ".agents/agency-agents/skills/agency-backend-architect/SKILL.md",
+      "upstream_sha256": "ac717bde4848d7663fff8a3c7edc711fd119256de6a7ce38c036619372f42c99",
+      "installed_sha256": "526554752be8b82892636587bb77afe27b5f243a24aaf04e66a8b85772b30fd9",
+      "installed_bytes": 12356,
+      "tier": "Core",
+      "status": "active",
+      "role_class": "executor_or_architect",
+      "write_surface": "backend/src/swm/ modular monolith and VendorAdapter architecture",
+      "sanitizations": [
+        {
+          "rule_id": "KV_SECRET",
+          "location": "upstream line 203",
+          "reason": "Prevent check_redaction.py KV_SECRET false positive without excluding .agents/ in CI",
+          "status": "sanitized"
+        }
+      ]
+    },
+    {
+      "slug": "agency-security-architect",
+      "role": "Security Architect",
+      "division": "security",
+      "upstream_path": "security/security-architect.md",
+      "installed_path": ".agents/agency-agents/skills/agency-security-architect/SKILL.md",
+      "upstream_sha256": "0f7cd89d723764da98f399a71378ec3dd26e2245f095f43421137db8267b8d93",
+      "installed_sha256": "6021de60c8af2383b35da317fd2442d7e422bfb25d3ccfa4a537a2ee79a89696",
+      "installed_bytes": 18912,
+      "tier": "Core",
+      "status": "active",
+      "role_class": "executor_or_architect",
+      "write_surface": "INV-2 threat modeling, trust boundaries, and security architecture reviews",
+      "sanitizations": [
+        {
+          "rule_id": "KV_SECRET",
+          "location": "upstream line 221",
+          "reason": "Prevent check_redaction.py KV_SECRET regex split on whitespace inside GitHub expression without excluding .agents/ in CI",
+          "status": "sanitized"
+        }
+      ]
+    },
+    {
+      "slug": "agency-privacy-engineer",
+      "role": "Privacy Engineer",
+      "division": "engineering",
+      "upstream_path": "engineering/engineering-privacy-engineer.md",
+      "installed_path": ".agents/agency-agents/skills/agency-privacy-engineer/SKILL.md",
+      "upstream_sha256": "0d00d2f0d3008a55000eb01f13adac54f40daf471d240a7c073477efe92376a6",
+      "installed_sha256": "4b4c15abc37e8fe9f1332b4830e3943ac7acb819481f754c111706187949e274",
+      "installed_bytes": 14938,
+      "tier": "Core",
+      "status": "active",
+      "role_class": "executor_or_architect",
+      "write_surface": "INV-4 PII classification, consent enforcement, retention, and redaction controls",
+      "sanitizations": []
+    },
+    {
+      "slug": "agency-database-optimizer",
+      "role": "Database Optimizer",
+      "division": "engineering",
+      "upstream_path": "engineering/engineering-database-optimizer.md",
+      "installed_path": ".agents/agency-agents/skills/agency-database-optimizer/SKILL.md",
+      "upstream_sha256": "3aa031acf1b9f02e88e303a1ee96f89103ffdb73e0432448ac0257c4b9c5f526",
+      "installed_sha256": "31327a633639c65050ed9a35c15bd3609f21fbd188b8b553db02e8915d69282e",
+      "installed_bytes": 7876,
+      "tier": "Core",
+      "status": "active",
+      "role_class": "executor_or_architect",
+      "write_surface": "PostgreSQL 16 schema indexing, query plans, and Alembic migration performance",
+      "sanitizations": []
+    }
+  ],
+  "planned_extended_roster": [
+    {
+      "role": "Frontend Developer",
+      "division": "engineering",
+      "upstream_path": "engineering/engineering-frontend-developer.md",
+      "role_class": "executor",
+      "write_surface": "UI code (CP2 Portal SSR Jinja2/HTMX and CP3 Next.js Admin UI)",
+      "status": "deferred_po_option_1",
+      "redaction_audit_note": "0 findings in dry-run audit"
+    },
+    {
+      "role": "API Tester",
+      "division": "testing",
+      "upstream_path": "testing/testing-api-tester.md",
+      "role_class": "executor",
+      "write_surface": "API, contract, replay, and fail-closed automated tests",
+      "status": "deferred_po_option_1",
+      "redaction_audit_note": "6 dry-run findings (5 KV_SECRET, 1 RAW_EMAIL) — must sanitize before install"
+    },
+    {
+      "role": "SRE",
+      "division": "engineering",
+      "upstream_path": "engineering/engineering-sre.md",
+      "role_class": "executor",
+      "write_surface": "VM, container, Docker Compose, backup, and rollback operations",
+      "status": "deferred_po_option_1",
+      "redaction_audit_note": "0 findings in dry-run audit"
+    },
+    {
+      "role": "UX Architect",
+      "division": "design",
+      "upstream_path": "design/design-ux-architect.md",
+      "role_class": "executor",
+      "write_surface": "UX architecture and Captive Portal / Admin UI flows",
+      "status": "deferred_po_option_1",
+      "redaction_audit_note": "Pending dry-run redaction audit prior to install"
+    },
+    {
+      "role": "Evidence Collector",
+      "division": "testing",
+      "upstream_path": "testing/testing-evidence-collector.md",
+      "role_class": "reviewer_readonly",
+      "write_surface": "Evidence collection and packaging only (no merge/tag/push/PO sign-off)",
+      "status": "deferred_po_option_1",
+      "redaction_audit_note": "Pending dry-run redaction audit prior to install"
+    },
+    {
+      "role": "Network Engineer",
+      "division": "engineering",
+      "upstream_path": "engineering/engineering-network-engineer.md",
+      "role_class": "executor",
+      "write_surface": "Network, AP22, VLAN, ACL, and RADIUS network configuration",
+      "status": "deferred_po_option_1",
+      "redaction_audit_note": "Pending dry-run redaction audit prior to install"
+    },
+    {
+      "role": "Data Engineer",
+      "division": "engineering",
+      "upstream_path": "engineering/engineering-data-engineer.md",
+      "role_class": "executor",
+      "write_surface": "Database ETL and analytics pipeline engineering",
+      "status": "deferred_po_option_1",
+      "redaction_audit_note": "Pending dry-run redaction audit prior to install"
+    },
+    {
+      "role": "Code Reviewer",
+      "division": "engineering",
+      "upstream_path": "engineering/engineering-code-reviewer.md",
+      "role_class": "reviewer_readonly",
+      "write_surface": "Code review and static/invariant audit only (no merge/tag/push/PO sign-off)",
+      "status": "deferred_po_option_1",
+      "redaction_audit_note": "Pending dry-run redaction audit prior to install"
+    }
+  ]
+}
