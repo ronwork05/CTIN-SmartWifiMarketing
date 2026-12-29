@@ -517,20 +517,20 @@ def test_redaction_avoids_config_and_source_false_positives(tmp_path: Path) -> N
 @pytest.mark.parametrize(
     ("filename", "line", "expected_rule"),
     [
-        # Finding 1: shell ${NAME:-default} with literal secret
+        # Shell ${NAME:-default} with literal secret
         ("f1_quoted.sh", 'DB_PASSWORD="${DB_PASSWORD:-hunter2}"\n', "KV_SECRET"),
         ("f1_unquoted.sh", "DB_PASSWORD=${DB_PASSWORD:-hunter2}\n", "KV_SECRET"),
-        # Finding 2: shell $(...) command substitution containing literal secret
+        # Shell $(...) command substitution containing literal secret
         ("f2_unquoted.sh", "password=$(printf hunter2)\n", "KV_SECRET"),
         ("f2_quoted.sh", 'password="$(printf hunter2)"\n', "KV_SECRET"),
         ("f2_echo.sh", 'password="$(echo hunter2)"\n', "KV_SECRET"),
-        # Finding 3: shell build-check / buildcheck prefix tokens
+        # Shell build-check / buildcheck prefix tokens
         ("f3_hyphen.sh", "TOKEN=build-check-9f8e7d6c5b4a\n", "KV_SECRET"),
         ("f3_plain.sh", "TOKEN=buildcheck-prod-secret\n", "KV_SECRET"),
-        # Finding 6: angle-bracketed secrets followed by punctuation
+        # Angle-bracketed secrets followed by punctuation
         ("f6_upper.conf", "password=<ActualSecret>)\n", "KV_SECRET"),
         ("f6_lower.md", "password=<actualsecret>)\n", "KV_SECRET"),
-        # Finding 7: Python dev-only-* credentials and non-local URL passwords
+        # Python dev-only-* credentials and non-local URL passwords
         ("f7_token.py", 'api_token = "dev-only-live-token-9f8e7d"\n', "KV_SECRET"),
         ("f7_dev_var.py", '_DEV_API_TOKEN = "dev-only-other-secret"\n', "KV_SECRET"),
         (

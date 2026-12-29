@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
@@ -179,8 +179,8 @@ async def portal_entry_head() -> Response:
 @router.get("/portal", response_class=HTMLResponse, summary="Captive Portal entry (SSR)")
 async def portal_entry(
     request: Request,
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
-    portal_service: PortalService = Depends(get_portal_service),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    portal_service: Annotated[PortalService, Depends(get_portal_service)],
 ) -> Response:
     """Verify AP redirect via VendorAdapter, create RENDERED attempt, and render SSR page."""
     corr_id = resolve_request_correlation_id(request)
@@ -206,8 +206,8 @@ async def portal_entry(
 @router.post("/portal/decision", summary="Submit portal consent decision (ACCEPT/DECLINE)")
 async def portal_decision(
     request: Request,
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
-    portal_service: PortalService = Depends(get_portal_service),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    portal_service: Annotated[PortalService, Depends(get_portal_service)],
 ) -> Response:
     """Process one-time CSRF + attempt_token decision atomically under INV-1 & INV-2."""
     content_type = request.headers.get("content-type", "").lower()
@@ -312,9 +312,9 @@ async def portal_decision(
 async def portal_event(
     request: Request,
     body: PortalClientEventRequest,
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
-    session: AsyncSession | None = Depends(get_db_session),  # noqa: B008
-    event_ingest: EventIngest = Depends(get_event_ingest),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    session: Annotated[AsyncSession | None, Depends(get_db_session)],
+    event_ingest: Annotated[EventIngest, Depends(get_event_ingest)],
 ) -> PortalClientEventResponse:
     """Authenticate client beacon via attempt token, derive tenant server-side, and dedupe."""
     attempt = await lookup_attempt_by_id(body.attempt_id, runtime=runtime, session=session)
@@ -373,8 +373,8 @@ async def portal_event(
 )
 async def portal_status(
     attempt_id: UUID,
-    x_attempt_token: str | None = Header(default=None, alias="X-Attempt-Token"),
-    portal_service: PortalService = Depends(get_portal_service),  # noqa: B008
+    portal_service: Annotated[PortalService, Depends(get_portal_service)],
+    x_attempt_token: Annotated[str | None, Header(alias="X-Attempt-Token")] = None,
 ) -> PortalStatusResponse:
     """Return attempt and session status; ``connected=True`` iff ACTIVE (INV-1)."""
     if x_attempt_token is None or not x_attempt_token.strip():

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
@@ -38,8 +38,8 @@ router = APIRouter(prefix="/internal/aaa", tags=["internal-aaa"])
 
 
 def verify_internal_aaa_token(
-    x_internal_aaa_token: str | None = Header(default=None, alias="X-Internal-AAA-Token"),
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    x_internal_aaa_token: Annotated[str | None, Header(alias="X-Internal-AAA-Token")] = None,
 ) -> None:
     """Enforce Docker-internal shared token auth matching FreeRADIUS rlm_rest config."""
     if x_internal_aaa_token is None or not x_internal_aaa_token.strip():
@@ -98,9 +98,9 @@ class AuthDecisionResponse(BaseModel):
 async def ingest_accounting(
     request: Request,
     payload: dict[str, Any],
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
-    session: AsyncSession | None = Depends(get_db_session),  # noqa: B008
-    aaa_ingest: AccountingIngest = Depends(get_aaa_ingest),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    session: Annotated[AsyncSession | None, Depends(get_db_session)],
+    aaa_ingest: Annotated[AccountingIngest, Depends(get_aaa_ingest)],
 ) -> AccountingIngestResponse:
     """Normalize FreeRADIUS JSON (hashing MACs in memory) and reconcile ``network_sessions``."""
     if runtime.aaa_tenant_resolver is not None:
@@ -148,9 +148,9 @@ async def ingest_accounting(
 async def ingest_auth_decision(
     request: Request,
     body: AuthDecisionRequest,
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
-    session: AsyncSession | None = Depends(get_db_session),  # noqa: B008
-    aaa_ingest: AccountingIngest = Depends(get_aaa_ingest),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    session: Annotated[AsyncSession | None, Depends(get_db_session)],
+    aaa_ingest: Annotated[AccountingIngest, Depends(get_aaa_ingest)],
 ) -> AuthDecisionResponse:
     """Record RADIUS auth decision while preserving INV-1 (Accept never activates session)."""
     attempt = await lookup_attempt_by_id(body.attempt_id, runtime=runtime, session=session)

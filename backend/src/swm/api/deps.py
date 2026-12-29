@@ -6,7 +6,7 @@ import os
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
 import jinja2
@@ -135,7 +135,7 @@ def get_runtime(request: Request) -> AppRuntime:
 
 
 async def get_db_session(
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
 ) -> AsyncIterator[AsyncSession | None]:
     """Yield an AsyncSession with Fail-Closed transaction handling.
 
@@ -181,8 +181,8 @@ async def _maybe_await(value: Any) -> Any:
 
 
 async def get_portal_service(
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
-    session: AsyncSession | None = Depends(get_db_session),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    session: Annotated[AsyncSession | None, Depends(get_db_session)],
 ) -> PortalService:
     """Build or resolve ``PortalService`` for the current request."""
     if runtime.portal_service_provider is not None:
@@ -201,8 +201,8 @@ async def get_portal_service(
 
 
 async def get_event_ingest(
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
-    session: AsyncSession | None = Depends(get_db_session),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    session: Annotated[AsyncSession | None, Depends(get_db_session)],
 ) -> EventIngest:
     """Build or resolve ``EventIngest`` for the current request."""
     if runtime.event_ingest_provider is not None:
@@ -214,8 +214,8 @@ async def get_event_ingest(
 
 
 async def get_aaa_ingest(
-    runtime: AppRuntime = Depends(get_runtime),  # noqa: B008
-    session: AsyncSession | None = Depends(get_db_session),  # noqa: B008
+    runtime: Annotated[AppRuntime, Depends(get_runtime)],
+    session: Annotated[AsyncSession | None, Depends(get_db_session)],
 ) -> AccountingIngest:
     """Build or resolve ``AccountingIngest`` for the current request."""
     if runtime.aaa_ingest_provider is not None:
