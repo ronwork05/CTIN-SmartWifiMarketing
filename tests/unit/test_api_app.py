@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 import uuid
-from collections.abc import Sequence
+from collections.abc import AsyncGenerator, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock
@@ -682,6 +682,7 @@ async def test_get_db_session_rolls_back_on_rollback_required_swm_error() -> Non
     )
 
     gen = get_db_session(runtime)
+    assert isinstance(gen, AsyncGenerator)
     yielded = await anext(gen)
     assert yielded is mock_session
     with pytest.raises(FailClosedError):
@@ -712,6 +713,7 @@ async def test_get_db_session_rolls_back_when_new_network_session_pending() -> N
     )
 
     gen = get_db_session(runtime)
+    assert isinstance(gen, AsyncGenerator)
     await anext(gen)
     with pytest.raises(FailClosedError):
         await gen.athrow(FailClosedError("late failure"))
