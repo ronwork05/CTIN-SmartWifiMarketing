@@ -37,7 +37,7 @@ where = ["src"]
 swm = ["templates/**/*", "static/**/*"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", ".."]
 testpaths = ["../tests"]
 addopts = "-q"
 
@@ -59,7 +59,7 @@ known-first-party = ["swm"]
 
 [tool.mypy]
 python_version = "3.12"
-mypy_path = ["$MYPY_CONFIG_FILE_DIR/src", "$MYPY_CONFIG_FILE_DIR/../tests/contract"]
+mypy_path = ["$MYPY_CONFIG_FILE_DIR/src", "$MYPY_CONFIG_FILE_DIR/..", "$MYPY_CONFIG_FILE_DIR/../tests/contract"]
 explicit_package_bases = true
 strict = true
 warn_unused_configs = true

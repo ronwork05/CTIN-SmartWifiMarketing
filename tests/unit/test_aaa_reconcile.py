@@ -15,6 +15,7 @@ import pytest
 from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import OperationalError
+from tests.conftest import fixed_clock as _fixed_clock
 
 from swm.core.crypto import hash_mac
 from swm.core.errors import FailClosedError
@@ -55,10 +56,6 @@ _LOC_A = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 _REV_A = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
 _AP_A = uuid.UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
 _SALT = "test-mac-hash-pepper-secret-0123456789"
-
-
-def _fixed_clock(ts: datetime) -> Any:
-    return lambda: ts
 
 
 def _make_session_bundle(

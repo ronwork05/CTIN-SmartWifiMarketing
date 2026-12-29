@@ -6,7 +6,6 @@ import io
 import json
 import logging
 import uuid
-from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -14,6 +13,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy.exc import OperationalError
+from tests.conftest import InMemoryCampaignRepository
 
 from swm.core.errors import FailClosedError
 from swm.core.logging import configure_logging
@@ -56,26 +56,6 @@ LOC_OTHER = uuid.UUID("00000000-0000-4000-8000-000000000299")
 
 AP_ID = SEED_AP22_ID
 AP_OTHER = uuid.UUID("00000000-0000-4000-8000-000000000399")
-
-
-class InMemoryCampaignRepository:
-    """In-memory CampaignRepository test double."""
-
-    def __init__(
-        self,
-        candidates: Sequence[CampaignCandidateRecord] = (),
-        *,
-        error: Exception | None = None,
-    ) -> None:
-        self._candidates = list(candidates)
-        self._error = error
-
-    async def list_active_candidates(
-        self, tenant_id: uuid.UUID
-    ) -> Sequence[CampaignCandidateRecord]:
-        if self._error is not None:
-            raise self._error
-        return list(self._candidates)
 
 
 def _target(

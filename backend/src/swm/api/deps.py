@@ -17,7 +17,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from swm.adapters.registry import AdapterRegistry, build_default_registry
-from swm.config import Settings
+from swm.config import Settings, contains_disallowed_secret_marker
 from swm.core.crypto import hash_mac
 from swm.core.errors import FailClosedError, SwmError
 from swm.db.models import AccessPoint, NetworkSession, PortalAttempt
@@ -33,17 +33,6 @@ from swm.modules.delivery import (
 from swm.modules.nms import ApRegistry, SqlAlchemyApRepository
 
 _DEV_INTERNAL_AAA_TOKEN = "dev-only-internal-aaa-token-not-for-production"  # noqa: S105
-_DISALLOWED_TOKEN_MARKERS = (
-    "dev-only",
-    "changeme",
-    "placeholder",
-    "replace-with",
-    "replace_with",
-    "replace-me",
-    "replace_me",
-    "example",
-    "default",
-)
 _MIN_INTERNAL_TOKEN_LEN = 32
 _TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates" / "portal"
 
@@ -87,18 +76,13 @@ def resolve_internal_aaa_token(
             "Missing required environment variable in non-dev mode: INTERNAL_AAA_SHARED_TOKEN"
         )
 
-    if not settings.is_dev_like:
-        lowered = stripped.lower()
-        if (
-            len(stripped) < _MIN_INTERNAL_TOKEN_LEN
-            or "<" in stripped
-            or ">" in stripped
-            or any(marker in lowered for marker in _DISALLOWED_TOKEN_MARKERS)
-        ):
-            raise ValueError(
-                f"INTERNAL_AAA_SHARED_TOKEN must be at least {_MIN_INTERNAL_TOKEN_LEN} chars "
-                "without placeholder markers."
-            )
+    if not settings.is_dev_like and (
+        len(stripped) < _MIN_INTERNAL_TOKEN_LEN or contains_disallowed_secret_marker(stripped)
+    ):
+        raise ValueError(
+            f"INTERNAL_AAA_SHARED_TOKEN must be at least {_MIN_INTERNAL_TOKEN_LEN} chars "
+            "without placeholder markers."
+        )
     return stripped
 
 

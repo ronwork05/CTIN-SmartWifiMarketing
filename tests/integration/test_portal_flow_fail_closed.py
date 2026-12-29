@@ -13,7 +13,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import os
-import re
 import uuid
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
@@ -28,6 +27,45 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
+from tests.conftest import (
+    SYNTHETIC_AP_MAC as _SYNTHETIC_AP_MAC,
+)
+from tests.conftest import (
+    TEST_AAA_TOKEN as _TEST_AAA_TOKEN,
+)
+from tests.conftest import (
+    TEST_APP_SECRET as _TEST_APP_SECRET,
+)
+from tests.conftest import (
+    TEST_CSRF_SECRET as _TEST_CSRF_SECRET,
+)
+from tests.conftest import (
+    TEST_MAC_PEPPER as _TEST_MAC_PEPPER,
+)
+from tests.conftest import (
+    InMemoryApRepository as _InMemoryApRepo,
+)
+from tests.conftest import (
+    InMemoryCampaignRepository as _InMemoryCampaignRepo,
+)
+from tests.conftest import (
+    MutableClock as _MutableClock,
+)
+from tests.conftest import (
+    extract_hidden_inputs as _extract_hidden_inputs,
+)
+from tests.conftest import (
+    make_ap_bundle as _default_ap_bundle,
+)
+from tests.conftest import (
+    make_default_campaign as _default_campaign_candidate,
+)
+from tests.conftest import (
+    make_dev_settings as _make_dev_settings,
+)
+from tests.conftest import (
+    make_hpe_query as _hpe_query,
+)
 
 from swm.adapters.base import (
     EntryContext,
@@ -35,37 +73,20 @@ from swm.adapters.base import (
     ValidatedGrantTarget,
 )
 from swm.adapters.errors import AdapterIntegrationError, AdapterUnreachableError
-from swm.adapters.hpe_instant_on import DEFAULT_ALLOWED_GRANT_HOSTS, HpeInstantOnAdapter
+from swm.adapters.hpe_instant_on import HpeInstantOnAdapter
 from swm.adapters.registry import AdapterRegistry
 from swm.config import AppEnv, Settings
 from swm.core.crypto import hash_mac
 from swm.db.enums import (
     AnalyticsEventType,
-    ApStatus,
-    CampaignRevisionStatus,
-    CampaignStatus,
-    LocationStatus,
-    LocationType,
     PortalAttemptStatus,
     SessionLifecycleState,
     SessionObservationState,
-    TenantStatus,
 )
 from swm.db.seed import (
-    SEED_ACTIVATED_AT,
     SEED_AP22_ID,
-    SEED_AP_IDENTIFIER,
-    SEED_AP_VENDOR_CODE,
-    SEED_DEFAULT_CAMPAIGN_ID,
     SEED_DEFAULT_REVISION_ID,
-    SEED_LOCATION_CODE,
     SEED_LOCATION_ID,
-    SEED_POLICY_CONFIG,
-    SEED_PORTAL_FLOW_CONFIG,
-    SEED_SCHEDULE_CONFIG,
-    SEED_SSID_MAP,
-    SEED_TARGET_SCOPE,
-    SEED_TENANT_CODE,
     SEED_TENANT_ID,
 )
 from swm.db.session import create_async_engine_from_url, normalize_async_database_url
@@ -77,69 +98,16 @@ from swm.modules.aaa import (
     SessionReconciliationRecord,
 )
 from swm.modules.analytics import EventIngest, InMemoryAnalyticsEventRepository
-from swm.modules.cms import CampaignCandidateRecord, CampaignResolver
+from swm.modules.cms import CampaignResolver
 from swm.modules.delivery import InMemoryDeliveryRepository, PortalService
 from swm.modules.nms import (
-    AccessPointRecord,
     ApBindingBundle,
     ApRegistry,
     LocationRecord,
-    TenantRecord,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_DIR = REPO_ROOT / "backend"
-
-_TEST_APP_SECRET = "test-app-secret-key-at-least-32-bytes-long"
-_TEST_CSRF_SECRET = "test-csrf-secret-key-at-least-32-bytes-long"
-_TEST_MAC_PEPPER = "test-mac-hash-pepper-at-least-32-bytes-long"
-_TEST_AAA_TOKEN = "test-internal-aaa-token-at-least-32-bytes-long"
-_SYNTHETIC_CLIENT_MAC = "02:11:22:33:44:55"
-_SYNTHETIC_AP_MAC = "02:AA:BB:CC:DD:EE"
-_SYNTHETIC_CLIENT_IP = "198.51.100.42"
-_HIDDEN_INPUT_RE = re.compile(r'<input[^>]*type="hidden"[^>]*name="([^"]+)"[^>]*value="([^"]*)"')
-
-
-class _MutableClock:
-    def __init__(self, initial: datetime) -> None:
-        self.now = initial
-
-    def __call__(self) -> datetime:
-        return self.now
-
-    def advance(self, **kwargs: Any) -> datetime:
-        self.now = self.now + timedelta(**kwargs)
-        return self.now
-
-
-class _InMemoryApRepo:
-    def __init__(self, bundles: Sequence[ApBindingBundle]) -> None:
-        self._bundles = list(bundles)
-
-    async def find_by_vendor_and_identifier(
-        self, vendor_code: str, ap_identifier: str
-    ) -> Sequence[ApBindingBundle]:
-        return [
-            bundle
-            for bundle in self._bundles
-            if bundle.access_point.vendor_code.lower() == vendor_code.lower()
-            and bundle.access_point.ap_identifier == ap_identifier
-        ]
-
-    async def get_location_ancestors(
-        self, tenant_id: uuid.UUID, location_id: uuid.UUID
-    ) -> Sequence[LocationRecord]:
-        return []
-
-
-class _InMemoryCampaignRepo:
-    def __init__(self, candidates: Sequence[CampaignCandidateRecord]) -> None:
-        self._candidates = list(candidates)
-
-    async def list_active_candidates(
-        self, tenant_id: uuid.UUID
-    ) -> Sequence[CampaignCandidateRecord]:
-        return [c for c in self._candidates if c.tenant_id == tenant_id]
 
 
 class _FailingApRepo:
@@ -186,93 +154,6 @@ class _FailingGrantAdapter(HpeInstantOnAdapter):
     ) -> GrantAction:
         _ = (ctx, target, attempt_ref)
         raise self._exc
-
-
-def _make_dev_settings() -> Settings:
-    return Settings(
-        env=AppEnv.DEV,
-        database_url=SecretStr("postgresql+asyncpg://swm:pass@localhost:5432/swm_test"),
-        app_secret_key=SecretStr(_TEST_APP_SECRET),
-        csrf_secret_key=SecretStr(_TEST_CSRF_SECRET),
-        mac_hash_pepper=SecretStr(_TEST_MAC_PEPPER),
-        pii_encryption_key=SecretStr(base64.urlsafe_b64encode(b"B" * 32).decode("ascii")),
-        allow_mock_adapter=False,
-    )
-
-
-def _hpe_query(**overrides: str) -> dict[str, str]:
-    params = {
-        "cmd": "login",
-        "mac": _SYNTHETIC_CLIENT_MAC,
-        "network": "CTIN-Lab-DemoBasic",
-        "ip": _SYNTHETIC_CLIENT_IP,
-        "apmac": _SYNTHETIC_AP_MAC,
-        "site": SEED_AP_IDENTIFIER,
-        "post": "captive-2022.aio.cloudauth.net",
-        "url": "http://captive.apple.com/hotspot-detect.html",
-    }
-    params.update(overrides)
-    return params
-
-
-def _extract_hidden_inputs(html: str) -> dict[str, str]:
-    return {match.group(1): match.group(2) for match in _HIDDEN_INPUT_RE.finditer(html)}
-
-
-def _default_ap_bundle() -> ApBindingBundle:
-    ap_mac_hash = hash_mac(_SYNTHETIC_AP_MAC, _TEST_MAC_PEPPER, key_version="v1")
-    return ApBindingBundle(
-        tenant=TenantRecord(
-            tenant_id=SEED_TENANT_ID,
-            tenant_code=SEED_TENANT_CODE,
-            status=TenantStatus.ACTIVE,
-            timezone="Asia/Ho_Chi_Minh",
-            locale="vi-VN",
-            mac_hash_key_ref="env:SWM_MAC_HASH_PEPPER:v1",
-        ),
-        location=LocationRecord(
-            location_id=SEED_LOCATION_ID,
-            tenant_id=SEED_TENANT_ID,
-            parent_id=None,
-            location_code=SEED_LOCATION_CODE,
-            type=LocationType.SITE,
-            timezone="Asia/Ho_Chi_Minh",
-            status=LocationStatus.ACTIVE,
-        ),
-        access_point=AccessPointRecord(
-            ap_id=SEED_AP22_ID,
-            tenant_id=SEED_TENANT_ID,
-            location_id=SEED_LOCATION_ID,
-            vendor_code=SEED_AP_VENDOR_CODE,
-            ap_identifier=SEED_AP_IDENTIFIER,
-            ap_mac_hash=ap_mac_hash,
-            ssid_map=SEED_SSID_MAP,
-            capability_profile_json={},
-            allowed_grant_hosts_json=list(DEFAULT_ALLOWED_GRANT_HOSTS),
-            adapter_version="0.1.0",
-            status=ApStatus.ACTIVE,
-            ap_groups=("lab-ap",),
-        ),
-    )
-
-
-def _default_campaign_candidate() -> CampaignCandidateRecord:
-    return CampaignCandidateRecord(
-        tenant_id=SEED_TENANT_ID,
-        campaign_id=SEED_DEFAULT_CAMPAIGN_ID,
-        campaign_name="Default Campaign",
-        is_default=True,
-        campaign_status=CampaignStatus.ACTIVE,
-        revision_id=SEED_DEFAULT_REVISION_ID,
-        revision_no=1,
-        revision_status=CampaignRevisionStatus.PUBLISHED,
-        priority=0,
-        activated_at=SEED_ACTIVATED_AT,
-        portal_flow_config=SEED_PORTAL_FLOW_CONFIG,
-        policy_config=SEED_POLICY_CONFIG,
-        schedule_config=SEED_SCHEDULE_CONFIG,
-        target_scope_json=SEED_TARGET_SCOPE,
-    )
 
 
 def _build_harness(

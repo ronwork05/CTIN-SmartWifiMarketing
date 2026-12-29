@@ -34,7 +34,7 @@ from swm.adapters.errors import (
 )
 from swm.adapters.registry import DEV_LIKE_ENVS, MOCK_VENDOR_CODE
 from swm.config import AppEnv, Settings
-from swm.core.crypto import hash_mac, normalize_mac
+from swm.core.crypto import contains_raw_mac, hash_mac, normalize_mac
 
 logger = logging.getLogger(__name__)
 
@@ -45,19 +45,7 @@ _DEV_ONLY_MOCK_SALT = "swm-mock-adapter-dev-ci-only-salt-32bytes"
 _MIN_SALT_BYTES = 16
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
 _WHITESPACE_RE = re.compile(r"\s")
-_UUID_RE = re.compile(
-    r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
-)
-_RAW_MAC_SUBSTRING_RE = re.compile(
-    r"(?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}"
-    r"|(?:[0-9a-fA-F]{4}\.){2}[0-9a-fA-F]{4}"
-    r"|(?<![0-9a-fA-F])[0-9a-fA-F]{12}(?![0-9a-fA-F])"
-)
 _SUPPORTED_MOCK_GRANT_METHODS = frozenset({GrantMethod.HTML_FORM_POST, GrantMethod.HTTP_REDIRECT})
-
-
-def _contains_raw_mac(value: str) -> bool:
-    return bool(_RAW_MAC_SUBSTRING_RE.search(_UUID_RE.sub("", value)))
 
 
 def _resolve_dev_ci_env(env: AppEnv | str) -> AppEnv:
@@ -149,7 +137,7 @@ class MockAdapter(BaseVendorAdapter):
                 not ap_identifier
                 or len(ap_identifier) > 128
                 or _CONTROL_CHAR_RE.search(ap_identifier)
-                or _contains_raw_mac(ap_identifier)
+                or contains_raw_mac(ap_identifier)
             ):
                 raise AdapterValidationError("Invalid entry parameter 'ap'.")
 
@@ -170,7 +158,7 @@ class MockAdapter(BaseVendorAdapter):
                 or len(grant_url) > 2048
                 or _CONTROL_CHAR_RE.search(grant_url)
                 or _WHITESPACE_RE.search(grant_url)
-                or _contains_raw_mac(grant_url)
+                or contains_raw_mac(grant_url)
             ):
                 raise AdapterValidationError("Invalid entry parameter 'grant'.")
 
@@ -182,7 +170,7 @@ class MockAdapter(BaseVendorAdapter):
                     if (
                         len(stripped_ssid) > 64
                         or _CONTROL_CHAR_RE.search(stripped_ssid)
-                        or _contains_raw_mac(stripped_ssid)
+                        or contains_raw_mac(stripped_ssid)
                     ):
                         raise AdapterValidationError("Invalid entry parameter 'ssid'.")
                     ssid = stripped_ssid
@@ -222,7 +210,7 @@ class MockAdapter(BaseVendorAdapter):
                     if (
                         len(stripped_acct) > 128
                         or _CONTROL_CHAR_RE.search(stripped_acct)
-                        or _contains_raw_mac(stripped_acct)
+                        or contains_raw_mac(stripped_acct)
                     ):
                         raise AdapterValidationError("Invalid entry parameter 'acct_session_id'.")
                     vendor_context["acct_session_id"] = stripped_acct

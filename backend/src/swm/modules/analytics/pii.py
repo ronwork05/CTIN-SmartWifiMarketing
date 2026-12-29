@@ -11,6 +11,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
+from swm.core.crypto import contains_raw_mac
 from swm.core.security import mask_email, mask_mac, mask_phone
 from swm.core.time import to_iso_utc
 
@@ -240,13 +241,9 @@ def _scan_text_for_pii(text: str) -> list[tuple[str, str]]:
 
     # Strip full UUIDs before checking bare 12-hex MACs or phone digits so UUID node
     # segments (e.g. 446655440000) never trigger false positives.
-    without_uuids, _ = _mask_uuids(text)
-    if (
-        _DELIMITED_MAC_RE.search(without_uuids)
-        or _DOT_MAC_RE.search(without_uuids)
-        or _BARE_MAC_RE.search(without_uuids)
-    ):
+    if contains_raw_mac(text):
         hits.append(("mac", "Raw MAC address pattern detected in text."))
+    without_uuids, _ = _mask_uuids(text)
     if _VN_PHONE_RE.search(without_uuids) or _INTL_PHONE_RE.search(without_uuids):
         hits.append(("phone", "Phone number pattern detected in text."))
     return hits

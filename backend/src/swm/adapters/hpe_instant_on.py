@@ -29,7 +29,7 @@ from swm.adapters.base import (
 )
 from swm.adapters.errors import AdapterValidationError, InvalidGrantTargetError
 from swm.config import Settings
-from swm.core.crypto import hash_mac, normalize_mac
+from swm.core.crypto import contains_raw_mac, hash_mac, normalize_mac
 
 logger = logging.getLogger(__name__)
 
@@ -56,18 +56,6 @@ _HOSTNAME_RE = re.compile(
     r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
     r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
 )
-_UUID_RE = re.compile(
-    r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
-)
-_RAW_MAC_SUBSTRING_RE = re.compile(
-    r"(?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}"
-    r"|(?:[0-9a-fA-F]{4}\.){2}[0-9a-fA-F]{4}"
-    r"|(?<![0-9a-fA-F])[0-9a-fA-F]{12}(?![0-9a-fA-F])"
-)
-
-
-def _contains_raw_mac(value: str) -> bool:
-    return bool(_RAW_MAC_SUBSTRING_RE.search(_UUID_RE.sub("", value)))
 
 
 def _validate_salt(mac_hash_salt: str | bytes) -> bytes:
@@ -181,7 +169,7 @@ class HpeInstantOnAdapter(BaseVendorAdapter):
                 raise AdapterValidationError("Invalid client MAC parameter.") from exc
 
             network = _require_clean_param(query, "network", max_len=64)
-            if _contains_raw_mac(network):
+            if contains_raw_mac(network):
                 raise AdapterValidationError("Invalid network parameter.")
 
             raw_ip = _require_clean_param(query, "ip", max_len=64)
@@ -202,11 +190,11 @@ class HpeInstantOnAdapter(BaseVendorAdapter):
             )
 
             site = _require_clean_param(query, "site", max_len=128)
-            if _contains_raw_mac(site):
+            if contains_raw_mac(site):
                 raise AdapterValidationError("Invalid site parameter.")
 
             post_value = _require_clean_param(query, "post", max_len=2048)
-            if _WHITESPACE_RE.search(post_value) or _contains_raw_mac(post_value):
+            if _WHITESPACE_RE.search(post_value) or contains_raw_mac(post_value):
                 raise AdapterValidationError("Invalid grant post parameter.")
 
             raw_url = _require_clean_param(query, "url", max_len=2048)

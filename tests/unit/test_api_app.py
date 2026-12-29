@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import base64
-import re
 import uuid
 from collections import deque
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock
@@ -14,6 +13,36 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from tests.conftest import (
+    SYNTHETIC_AP_MAC as _SYNTHETIC_AP_MAC,
+)
+from tests.conftest import (
+    SYNTHETIC_PROXY_IP as _SYNTHETIC_PROXY_IP,
+)
+from tests.conftest import (
+    TEST_AAA_TOKEN as _TEST_AAA_TOKEN,
+)
+from tests.conftest import (
+    TEST_MAC_PEPPER as _TEST_MAC_PEPPER,
+)
+from tests.conftest import (
+    InMemoryApRepository as _InMemoryApRepo,
+)
+from tests.conftest import (
+    InMemoryCampaignRepository as _InMemoryCampaignRepo,
+)
+from tests.conftest import (
+    MutableClock as _MutableClock,
+)
+from tests.conftest import (
+    extract_hidden_inputs as _extract_hidden_inputs,
+)
+from tests.conftest import (
+    make_dev_settings as _make_dev_settings,
+)
+from tests.conftest import (
+    make_hpe_query as _hpe_query,
+)
 
 from swm.adapters.hpe_instant_on import DEFAULT_ALLOWED_GRANT_HOSTS, HpeInstantOnAdapter
 from swm.adapters.registry import AdapterRegistry, build_default_registry
@@ -77,84 +106,6 @@ from swm.modules.nms import (
     LocationRecord,
     TenantRecord,
 )
-
-_TEST_APP_SECRET = "test-app-secret-key-at-least-32-bytes-long"
-_TEST_CSRF_SECRET = "test-csrf-secret-key-at-least-32-bytes-long"
-_TEST_MAC_PEPPER = "test-mac-hash-pepper-at-least-32-bytes-long"
-_TEST_AAA_TOKEN = "test-internal-aaa-token-at-least-32-bytes-long"
-_SYNTHETIC_CLIENT_MAC = "02:11:22:33:44:55"
-_SYNTHETIC_AP_MAC = "02:AA:BB:CC:DD:EE"
-_SYNTHETIC_CLIENT_IP = "198.51.100.42"
-_SYNTHETIC_PROXY_IP = "203.0.113.10"
-
-
-class _MutableClock:
-    def __init__(self, initial: datetime) -> None:
-        self.now = initial
-
-    def __call__(self) -> datetime:
-        return self.now
-
-    def advance(self, **kwargs: Any) -> datetime:
-        self.now = self.now + timedelta(**kwargs)
-        return self.now
-
-
-class _InMemoryApRepo:
-    def __init__(self, bundles: Sequence[ApBindingBundle]) -> None:
-        self._bundles = list(bundles)
-
-    async def find_by_vendor_and_identifier(
-        self, vendor_code: str, ap_identifier: str
-    ) -> Sequence[ApBindingBundle]:
-        return [
-            b
-            for b in self._bundles
-            if b.access_point.vendor_code.lower() == vendor_code.lower()
-            and b.access_point.ap_identifier == ap_identifier
-        ]
-
-    async def get_location_ancestors(
-        self, tenant_id: uuid.UUID, location_id: uuid.UUID
-    ) -> Sequence[LocationRecord]:
-        return []
-
-
-class _InMemoryCampaignRepo:
-    def __init__(self, candidates: Sequence[CampaignCandidateRecord]) -> None:
-        self._candidates = list(candidates)
-
-    async def list_active_candidates(
-        self, tenant_id: uuid.UUID
-    ) -> Sequence[CampaignCandidateRecord]:
-        return [c for c in self._candidates if c.tenant_id == tenant_id]
-
-
-def _make_dev_settings() -> Settings:
-    return Settings(
-        env=AppEnv.DEV,
-        database_url=SecretStr("postgresql+asyncpg://swm:pass@localhost:5432/swm_test"),
-        app_secret_key=SecretStr(_TEST_APP_SECRET),
-        csrf_secret_key=SecretStr(_TEST_CSRF_SECRET),
-        mac_hash_pepper=SecretStr(_TEST_MAC_PEPPER),
-        pii_encryption_key=SecretStr(base64.urlsafe_b64encode(b"B" * 32).decode("ascii")),
-        allow_mock_adapter=False,
-    )
-
-
-def _hpe_query(**overrides: str) -> dict[str, str]:
-    params = {
-        "cmd": "login",
-        "mac": _SYNTHETIC_CLIENT_MAC,
-        "network": "CTIN-Lab-DemoBasic",
-        "ip": _SYNTHETIC_CLIENT_IP,
-        "apmac": _SYNTHETIC_AP_MAC,
-        "site": SEED_AP_IDENTIFIER,
-        "post": "captive-2022.aio.cloudauth.net",
-        "url": "http://captive.apple.com/hotspot-detect.html",
-    }
-    params.update(overrides)
-    return params
 
 
 def _build_test_harness(
@@ -266,16 +217,6 @@ def _build_test_harness(
         "aaa_repo": aaa_repo,
         "event_ingest": event_ingest,
     }
-
-
-def _extract_hidden_inputs(html: str) -> dict[str, str]:
-    fields: dict[str, str] = {}
-    for match in re.finditer(
-        r'<input[^>]*type="hidden"[^>]*name="([^"]+)"[^>]*value="([^"]*)"',
-        html,
-    ):
-        fields[match.group(1)] = match.group(2)
-    return fields
 
 
 def test_app_boots_and_openapi_exposes_all_cp1_routes() -> None:

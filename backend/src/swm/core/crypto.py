@@ -16,6 +16,22 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 _AES256_KEY_BYTES = 32
 _GCM_NONCE_BYTES = 12
 _HEX_12_RE = re.compile(r"^[0-9A-Fa-f]{12}$")
+_UUID_RE = re.compile(
+    r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
+)
+_RAW_MAC_SUBSTRING_RE = re.compile(
+    r"(?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}"
+    r"|(?:[0-9a-fA-F]{4}\.){2}[0-9a-fA-F]{4}"
+    r"|(?<![0-9a-fA-F])[0-9a-fA-F]{12}(?![0-9a-fA-F])"
+)
+
+
+def contains_raw_mac(value: str) -> bool:
+    """Return True if text contains a raw MAC (colon/hyphen, Cisco dot, or bare 12-hex).
+
+    UUIDs are stripped first so UUID node segments never trigger false positives.
+    """
+    return bool(_RAW_MAC_SUBSTRING_RE.search(_UUID_RE.sub("", value)))
 
 
 class CryptoError(Exception):

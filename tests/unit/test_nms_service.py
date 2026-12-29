@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import OperationalError
+from tests.conftest import InMemoryApRepository
 
 from swm.adapters.base import EntryContext
 from swm.core.errors import FailClosedError
@@ -46,52 +47,6 @@ from swm.modules.nms import (
     UnsafeApConfigurationError,
     validate_allowed_grant_hosts,
 )
-
-
-class InMemoryApRepository:
-    """In-memory ApRepository test double."""
-
-    def __init__(
-        self,
-        *,
-        bundles: Sequence[ApBindingBundle] = (),
-        locations: Sequence[LocationRecord] = (),
-        error: Exception | None = None,
-    ) -> None:
-        self._bundles = list(bundles)
-        self._locations = {loc.location_id: loc for loc in locations}
-        self._error = error
-
-    async def find_by_vendor_and_identifier(
-        self, vendor_code: str, ap_identifier: str
-    ) -> Sequence[ApBindingBundle]:
-        if self._error is not None:
-            raise self._error
-        return [
-            b
-            for b in self._bundles
-            if b.access_point.vendor_code.lower() == vendor_code.lower()
-            and b.access_point.ap_identifier == ap_identifier
-        ]
-
-    async def get_location_ancestors(
-        self, tenant_id: uuid.UUID, location_id: uuid.UUID
-    ) -> Sequence[LocationRecord]:
-        if self._error is not None:
-            raise self._error
-        chain: list[LocationRecord] = []
-        visited: set[uuid.UUID] = set()
-        current_id: uuid.UUID | None = location_id
-        while current_id is not None:
-            if current_id in visited:
-                break
-            visited.add(current_id)
-            loc = self._locations.get(current_id)
-            if loc is None:
-                break
-            chain.append(loc)
-            current_id = loc.parent_id
-        return chain
 
 
 def _make_seed_bundle(

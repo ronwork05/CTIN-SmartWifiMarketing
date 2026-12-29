@@ -21,9 +21,11 @@ _DISALLOWED_SECRET_MARKERS = (
     "dev-only",
     "changeme",
     "placeholder",
-    "example",
+    "replace-with",
+    "replace_with",
     "replace-me",
     "replace_me",
+    "example",
     "default",
 )
 
@@ -41,7 +43,8 @@ class AppEnv(StrEnum):
     PRODUCTION = "production"
 
 
-def _contains_disallowed_marker(value: str) -> bool:
+def contains_disallowed_secret_marker(value: str) -> bool:
+    """Return True if value contains unresolved placeholders or default/dev-only markers."""
     lowered = value.lower()
     if "<" in value or ">" in value:
         return True
@@ -85,6 +88,11 @@ class Settings(BaseModel):
         stripped_mac_ver = self.mac_hash_key_version.strip()
         if not stripped_mac_ver or ":" in stripped_mac_ver:
             raise ValueError("mac_hash_key_version must be non-empty and must not contain ':'.")
+        stripped_pii_ver = self.pii_encryption_key_version.strip()
+        if not stripped_pii_ver or ":" in stripped_pii_ver:
+            raise ValueError(
+                "pii_encryption_key_version must be non-empty and must not contain ':'."
+            )
         raw_pii_key = self.pii_encryption_key.get_secret_value().strip()
         try:
             decoded_pii_key = base64.urlsafe_b64decode(raw_pii_key.encode("ascii"))
@@ -100,7 +108,7 @@ class Settings(BaseModel):
             raise ValueError("allow_mock_adapter cannot be enabled outside dev/ci environments.")
 
         db_url = self.database_url.get_secret_value().strip()
-        if not db_url or _contains_disallowed_marker(db_url):
+        if not db_url or contains_disallowed_secret_marker(db_url):
             raise ValueError("database_url must be explicitly configured without default markers.")
 
         for field_name, secret in (
@@ -113,7 +121,7 @@ class Settings(BaseModel):
                 raise ValueError(
                     f"{field_name} must be at least {_MIN_SECRET_LENGTH} characters in non-dev."
                 )
-            if _contains_disallowed_marker(val):
+            if contains_disallowed_secret_marker(val):
                 raise ValueError(f"{field_name} contains a forbidden default/placeholder marker.")
 
         if self.csrf_secret_key is not None:
@@ -122,7 +130,7 @@ class Settings(BaseModel):
                 raise ValueError(
                     f"csrf_secret_key must be at least {_MIN_SECRET_LENGTH} characters in non-dev."
                 )
-            if _contains_disallowed_marker(csrf_val):
+            if contains_disallowed_secret_marker(csrf_val):
                 raise ValueError("csrf_secret_key contains a forbidden default/placeholder marker.")
 
         return self

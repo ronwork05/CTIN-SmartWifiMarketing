@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import OperationalError
+from tests.conftest import fixed_clock as _fixed_clock
 
 from swm.core.errors import ErrorCode, FailClosedError
 from swm.core.logging import bind_log_context, configure_logging, reset_log_context
@@ -39,10 +40,6 @@ from swm.modules.analytics import (
     SqlAlchemyAnalyticsEventRepository,
     SqlAlchemyAuditLogRepository,
 )
-
-
-def _fixed_clock(ts: datetime) -> Any:
-    return lambda: ts
 
 
 def _base_event(

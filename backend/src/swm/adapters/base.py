@@ -23,7 +23,7 @@ from pydantic import (
 )
 
 from swm.adapters.errors import AdapterNotSupportedError, InvalidGrantTargetError
-from swm.core.crypto import normalize_mac
+from swm.core.crypto import contains_raw_mac, normalize_mac
 
 TIER1_METHODS: tuple[str, ...] = (
     "capabilities",
@@ -45,11 +45,6 @@ TIER2_METHODS: tuple[str, ...] = (
 TIER2_CAPABILITY_KEYS: tuple[str, ...] = TIER2_METHODS
 
 _VENDOR_CODE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
-_RAW_MAC_RE = re.compile(
-    r"(?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}"
-    r"|(?:[0-9a-fA-F]{4}\.){2}[0-9a-fA-F]{4}"
-    r"|(?<![0-9a-fA-F])[0-9a-fA-F]{12}(?![0-9a-fA-F])"
-)
 _HTTP_URL_ADAPTER: TypeAdapter[HttpUrl] = TypeAdapter(HttpUrl)
 
 
@@ -249,7 +244,7 @@ class ReconciliationKeys(BaseModel):
     @field_validator("client_mac_hash", "ap_mac_hash")
     @classmethod
     def _reject_raw_mac(cls, value: str | None) -> str | None:
-        if value is not None and _RAW_MAC_RE.search(value):
+        if value is not None and contains_raw_mac(value):
             raise ValueError("Raw MAC address is not allowed; provide a hash.")
         return value
 
