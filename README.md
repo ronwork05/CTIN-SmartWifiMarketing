@@ -1,6 +1,6 @@
 # CTIN Smart WiFi Marketing (SWM)
 
-Nền tảng **CTIN Smart WiFi Marketing (SWM)** — khởi tạo lại từ đầu (**Clean-Slate Rebuild / First-Principles Reset**, `Active Baseline v2.0`, ngày `2026-12-16`). **Checkpoint 1 (CP1 — Hardware-First & Multi-Vendor Foundation) đã hoàn tất (`27/27` task `Done`, `12/12` TC PASS trên AP22 thật), được PO ký duyệt ngày `2026-12-24`**, đã merge vào `main` và gắn tag `v0.1.0-cp1` (`2026-12-30`, tại `3336d07` sau gói post-CP1 hygiene & chuẩn hóa cấu trúc PR #19). **Checkpoint 2 (CP2 — `ADR-013 Accepted`) đang triển khai**: Pre-CP2 Golden Snapshot `S1..S4` ngoài repo đã được PO xác nhận hoàn tất & kiểm chứng restore (`2026-12-30`), và **Batch 1 (`CP2-01..03`: Auth/RBAC, `admin-ui` scaffold, cô lập Edge)** đã hoàn tất (`3/18` task `Done`).
+Nền tảng **CTIN Smart WiFi Marketing (SWM)** — khởi tạo lại từ đầu (**Clean-Slate Rebuild / First-Principles Reset**, `Active Baseline v2.0`, ngày `2026-12-16`). **Checkpoint 1 (CP1 — Hardware-First & Multi-Vendor Foundation) đã hoàn tất (`27/27` task `Done`, `12/12` TC PASS trên AP22 thật), được PO ký duyệt ngày `2026-12-24`**, đã merge vào `main` và gắn tag `v0.1.0-cp1` (`2026-12-30`, tại `3336d07` sau gói post-CP1 hygiene & chuẩn hóa cấu trúc PR #19). **Checkpoint 2 (CP2 — `ADR-013 Accepted`) đang triển khai**: Pre-CP2 Golden Snapshot `S1..S4` ngoài repo đã được PO xác nhận hoàn tất & kiểm chứng restore (`2026-12-30`), và **Batch 1–2 (`CP2-01..06`: Auth/RBAC, `admin-ui` scaffold, cô lập Edge, NMS Inventory/Capability Matrix/RADIUS Observation & integration tests)** đã hoàn tất (`6/18` task `Done`).
 
 ---
 
@@ -24,7 +24,7 @@ Mọi quyết định sản phẩm, kiến trúc, mô hình dữ liệu và tiê
 | [09-risks-assumptions-and-open-items.md](./Planning/09-risks-assumptions-and-open-items.md) | Sổ rủi ro `R-01..10`, giả định Lab `A-LAB-01..06`, `TBD-01..07`, checklist sang Small Size |
 | [checkpoints/checkpoint-1-execution-plan.md](./Planning/checkpoints/checkpoint-1-execution-plan.md) | Kế hoạch triển khai thực thi Checkpoint 1 theo 9 nhóm (27 task) — **Completed & PO Signed-off (`2026-12-24`)** |
 | [checkpoints/cp1-acceptance-packet.md](./Planning/checkpoints/cp1-acceptance-packet.md) | Hồ sơ nghiệm thu CP1 (`12/12` TC PASS, `INV-1..5`, Redaction 7/7, Golden `S1..S4`) — **PO Signed-off (`2026-12-24`)** |
-| [checkpoints/cp2-execution-plan.md](./Planning/checkpoints/cp2-execution-plan.md) | Kế hoạch triển khai thực thi Checkpoint 2 (18 task, `CP2-0` NMS → `CP2-a` → `CP2-b`) — **Approved; In Progress (`3/18` Batch 1 `Done`, Snapshot `S1..S4` đã xác nhận ngoài repo)** |
+| [checkpoints/cp2-execution-plan.md](./Planning/checkpoints/cp2-execution-plan.md) | Kế hoạch triển khai thực thi Checkpoint 2 (18 task, `CP2-0` NMS → `CP2-a` → `CP2-b`) — **Approved; In Progress (`6/18` — Batch 1–2 `Done`, sẵn sàng mở Batch 3 `CP2-07..09`)** |
 
 > **Lưu ý:** Kho [Planning/docs/](./Planning/docs/) chỉ lưu tài liệu tham khảo lịch sử ở trạng thái *chỉ đọc*, **không** phải baseline thiết kế.
 
@@ -76,7 +76,7 @@ yamllint -c .yamllint.yml .
 - **Mô hình dữ liệu & Phạm vi (`ADR-006`, `ADR-010`):** Thống nhất **18 bảng Canonical Domain Model** (kích hoạt dần qua Alembic `m001..m003`); tập trung **WiFi Marketing Core** (Captive Portal Fail-Closed, Ad Delivery, Lead & Consent Capture, Analytics & KPI, e-Voucher cơ bản) kết hợp **Integration Hooks** (`source_channel`, Webhook, Export).
 - **Lộ trình triển khai:**
   1. **CP1 (Hardware-First) — `Done & PO Signed-off (2026-12-24)`:** `VendorAdapter` Tier 1 + Capability Matrix, E2E thật trên `HPE Instant On AP22` (`3/3` OS `iOS`/`Android`/`Windows`), RADIUS Auth/Accounting (`UDP 1812/1813`), Fail-Closed, cô lập Guest, đối soát `UTC ±5s` & Golden Snapshot `S1..S4` (`pg_restore=Y`, `Golden = Y`).
-  2. **CP2 (Dual-Track) — `Sẵn sàng`:** Nhịp `2a` Fast-Spike HTML (`SWM-DemoBasic`, `SWM-DemoAdvanced`) → Nhịp `2b` Config-Driven JSON Schema Engine (`portal_flow_config`), tách biệt `ACCESS_TERMS` và `MARKETING` Consent, mã hóa PII at-rest.
+  2. **CP2 (NMS `CP2-0` + Dual-Track) — `In Progress (6/18)`:** `CP2-0` NMS Đợt 1–2 (`CP2-01..06`) đã `Done`; sẵn sàng mở Batch 3 (`CP2-07..09`: Remote Redirect, Dual Allowlist `https://`, Audit Logs & kiểm chứng live `TC-CP2-11..13`), sau đó sang nhịp `2a` Fast-Spike HTML (`SWM-DemoBasic`, `SWM-DemoAdvanced`) → nhịp `2b` Config-Driven JSON Schema Engine (`portal_flow_config`), tách biệt `ACCESS_TERMS` và `MARKETING` Consent, mã hóa PII at-rest.
   3. **CP3 Lab (Connect Marketing):** 5 module live (`Ads`, `Traffic`, `New vs Returning` 2 tầng, `Lead CRM`, `Campaign & KPI`) + 3 module schema/API-ready (`Geo`, `Source Campaign`, `e-Voucher/Outbox`).
   4. **CP-ADV:** AI Smart Targeting, No-Code Page Builder, Multi-Vendor NMS Tier 2, HA/DR.
 

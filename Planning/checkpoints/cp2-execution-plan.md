@@ -9,7 +9,7 @@
 | **Quyết định nền** | `B2` / `ADR-008`, `ADR-010..012`, **`ADR-013 (Accepted — 2026-12-30)`** |
 | **Cổng dừng & Phê duyệt** | **PO / Researcher** — Reviewer duy nhất ([00-index.md](../00-index.md) §5.3, [06](../06-lab-test-matrix-and-acceptance.md) §6.2) |
 
-> **Progress Summary:** `Tổng số task: 18` | `Done: 3 (CP2-01..03)` | `In Progress: 0` | `Todo: 15` | `Trạng thái: IN PROGRESS (2026-12-30) — Pre-CP2 Golden Snapshot S1..S4 đã hoàn tất & kiểm chứng restore ngoài repo (PO xác nhận); Batch 1 (CP2-01..03) hoàn tất & đạt Commit Gate; sẵn sàng mở Batch 2 (CP2-04..06)`
+> **Progress Summary:** `Tổng số task: 18` | `Done: 6 (CP2-01..06)` | `In Progress: 0` | `Todo: 12` | `Trạng thái: IN PROGRESS (2026-12-30) — Pre-CP2 Golden Snapshot S1..S4 đã hoàn tất & kiểm chứng restore ngoài repo (PO xác nhận); Batch 1–2 (CP2-01..06) hoàn tất & đạt Commit Gate; sẵn sàng mở Batch 3 (CP2-07..09)`
 >
 > **Nguyên tắc vệ sinh bảo mật:** Tài liệu này chỉ sử dụng placeholder chuẩn (`<lab-ip>`, `<ap22-mgmt-ip>`, `<portal-domain>`, `<admin-domain>`, `<admin-lan-cidr>`, `<guest-vlan-id>`, `A8:BA:25:XX:XX:XX`, `09***123`, `captive-2022.aio.cloudauth.net`, `https://example.com/demo-landing`). Tuyệt đối **không** ghi `.env`, mật khẩu, API key, shared secret RADIUS, token, khóa mã hóa, PII hay IP/MAC/VLAN/hostname/Serial nội bộ thật.
 
@@ -127,7 +127,7 @@ Ba thông số giao tiếp dưới đây đã được **khóa** trước khi m�
 | **CP2-02** | `agency-frontend-developer` | Khởi tạo `admin-ui/` (`Node 22 LTS`, `npm`, Next.js App Router, TypeScript, Tailwind, `output: 'standalone'`), `Dockerfile`, trang Login, App Shell & guard route, client gọi API kèm CSRF header. Cấu hình `eslint`, `tsc --noEmit`, `next build` trong CI. | `admin-ui/**`, `.github/workflows/ci.yml` | Build standalone pass; `eslint` + `tsc --noEmit` `0` lỗi; `0` biểu đồ CP3. (`Q7-Default`, `ADR-012`) |
 | **CP2-03** | `agency-network-engineer` / `agency-devops-automator` | Thêm `infra/nginx/templates/admin.conf.template` (vhost/port riêng ngoài Walled Garden AP22, IP allowlist chặn `<ap22-mgmt-ip>`), cập nhật `infra/docker-compose.yml` thêm service `admin-ui` (`512m` RAM, `swm_internal` only, `TZ=Etc/UTC`), cập nhật UFW template & `.env.example` placeholder. | `infra/nginx/templates/admin.conf.template`, `infra/docker-compose.yml`, `infra/.env.example`, `infra/host-network/**` | `docker compose config -q` pass; `nginx -t` pass; `portal.conf.template` giữ nguyên phạm vi `/portal*`. (`Q6-Default`, `Q7-Default`) |
 
-### Batch 2 — `CP2-0` Đợt 2: Inventory, Capability Matrix & RADIUS Observation
+### Batch 2 — `CP2-0` Đợt 2: Inventory, Capability Matrix & RADIUS Observation *(Done — 2026-12-30)*
 
 | ID | Write-Owner | Nội dung & Đầu ra cụ thể | Phạm vi sở hữu (Độc lập) | Tiêu chí `Done` & Ánh xạ |
 | :--- | :--- | :--- | :--- | :--- |
@@ -232,4 +232,4 @@ sha256sum "$SNAP_DIR"/*-"${TS}"-* > "$SNAP_DIR/swm-pre-cp2-${TS}.sha256"
   3. Trước khi chạy `m003_cp2_lead_consent` (`S4`).
   4. Trước khi chuyển AP22 SSID sang template engine `CP2-b` (`S1`, `S4`).
   5. **Golden Snapshot CP2** ngay sau khi PO ký duyệt nghiệm thu CP2 ([06](../06-lab-test-matrix-and-acceptance.md) §6.2).
-- **Cổng dừng bắt buộc:** `SWM-PLN-CP2-EXEC` và `ADR-013` đã được PO phê duyệt ngày `2026-12-30`. Pre-CP2 Golden Snapshot `S1..S4` ngoài repo đã được PO xác nhận hoàn tất & kiểm chứng restore (`2026-12-30`), và **Batch 1 (`CP2-01..03`)** đã hoàn tất & đạt Commit Gate. Các cổng dừng PO tiếp theo gồm: (a) xác nhận mở **Batch 2 (`CP2-04..06`)** và các batch kế tiếp, (b) mọi thao tác `git merge`/`tag`/`push`, và (c) ký duyệt nghiệm thu `CP2` ([06](../06-lab-test-matrix-and-acceptance.md) §6.2) trước khi sang `CP3`.
+- **Cổng dừng bắt buộc:** `SWM-PLN-CP2-EXEC` và `ADR-013` đã được PO phê duyệt ngày `2026-12-30`. Pre-CP2 Golden Snapshot `S1..S4` ngoài repo đã được PO xác nhận hoàn tất & kiểm chứng restore (`2026-12-30`), và **Batch 1–2 (`CP2-01..06`)** đã hoàn tất & đạt Commit Gate. Các cổng dừng PO tiếp theo gồm: (a) xác nhận mở **Batch 3 (`CP2-07..09`)** (lưu ý bật `VM_Lab` + AP22 thật cho `CP2-09`: kiểm chứng live `TC-CP2-11..13` và probe cô lập Guest SSID) và các batch kế tiếp, (b) mọi thao tác `git merge`/`tag`/`push`, và (c) ký duyệt nghiệm thu `CP2` ([06](../06-lab-test-matrix-and-acceptance.md) §6.2) trước khi sang `CP3`.
