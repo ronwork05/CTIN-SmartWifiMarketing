@@ -31,12 +31,13 @@
 - `docker compose -f infra/docker-compose.yml config -q`: `PASS`
 - `yamllint -c .yamllint.yml .`: `PASS` (`0` errors, `2` long-line warnings)
 - `shellcheck --severity=warning`: `PASS` (`7` scripts)
+- `hadolint` (`hadolint/hadolint:v2.12.0 --failure-threshold error`): `PASS` (`backend/Dockerfile`: `0` issues; `infra/freeradius/Dockerfile`: `0` errors, `2` warnings `DL3008`/`DL3003`, `1` info `DL3059` — untouched per guardrail)
 - `markdownlint-cli2` (governed docs): `PASS` (`10` files, `0` issues)
+- `pre-commit run --all-files`: `PASS` (`17` passed, `2` no-files skipped; includes `hadolint-docker`, `gitleaks`, `markdownlint-cli2`, `yamllint`, `shellcheck`)
 - Relative link integrity check: `PASS` (`144` links, `0` broken)
 
 ## Open Blockers
 
-- Docker daemon offline locally on Windows; `hadolint-docker` is enforced in GitHub Actions CI `infra-hygiene` (`backend/Dockerfile`, `infra/freeradius/Dockerfile`).
 - Two historical comments in `backend/src/swm/db/seed.py:4` and `infra/scripts/gen_lab_ca.sh:6` still mention `Planning/README` (intentionally untouched per zero-core-code-change guardrail).
 
 ## Suggested Next Step

@@ -1,6 +1,6 @@
 # CTIN Smart WiFi Marketing (SWM) — Constitutional Rules (`AGENTS.md`)
 
-**Status:** Active Baseline v2.0 (Clean-Slate Rebuild) · **Scope:** Entire repository (`always_on`)  
+**Status:** Active Baseline v2.0 (Clean-Slate Rebuild) · **Scope:** Entire repository (`always_on`)
 **Canonical Sources:** `README.md`, `Planning/00-index.md`, `Planning/00-workflow-guide.md`, `Planning/00..09`, `ADR-001..ADR-012`, `Planning/checkpoints/checkpoint-1-execution-plan.md`, `Planning/checkpoints/cp1-acceptance-packet.md`.
 
 > [!IMPORTANT]
