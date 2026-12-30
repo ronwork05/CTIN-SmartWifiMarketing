@@ -1,0 +1,25 @@
+# ==============================================================================
+# CTIN SWM - DOCKER-USER chain template (CP2-03, Planning/checkpoints/cp2-execution-plan.md)
+# ==============================================================================
+# 1. Chup Snapshot S3 (host network/firewall) TRUOC khi ap dung (Planning/07).
+# 2. Sao chep ra ngoai repo: swm-lab-private/host-network/ufw-after-rules-docker-user
+# 3. Thay placeholder <ap22-mgmt-ip>, <admin-lan-cidr>, <admin-https-port> (mac dinh 8443).
+# 4. Noi vao CUOI /etc/ufw/after.rules (sau khoi *filter hien co neu da co DOCKER-USER)
+#    roi chay: sudo ufw reload
+# Docker DNAT doi dich den cong container (8443), nen khop theo host port goc bang
+# conntrack (--ctorigdstport ... --ctdir ORIGINAL). Thu tu: AP22 DROP -> LAN RETURN -> DROP con lai.
+# KHONG dien gia tri that vao file nay trong Git (INV-4, Planning/06 section 5.2).
+# ==============================================================================
+*filter
+:DOCKER-USER - [0:0]
+# Admin HTTPS (CP2-03)
+-A DOCKER-USER -p tcp -s <ap22-mgmt-ip> -m conntrack --ctorigdstport <admin-https-port> --ctdir ORIGINAL -j DROP
+-A DOCKER-USER -p tcp -s <admin-lan-cidr> -m conntrack --ctorigdstport <admin-https-port> --ctdir ORIGINAL -j RETURN
+-A DOCKER-USER -p tcp -m conntrack --ctorigdstport <admin-https-port> --ctdir ORIGINAL -j DROP
+# RADIUS (CP1-15)
+-A DOCKER-USER -s <ap22-mgmt-ip> -p udp --dport 1812 -j RETURN
+-A DOCKER-USER -s <ap22-mgmt-ip> -p udp --dport 1813 -j RETURN
+-A DOCKER-USER -p udp --dport 1812 -j DROP
+-A DOCKER-USER -p udp --dport 1813 -j DROP
+-A DOCKER-USER -j RETURN
+COMMIT

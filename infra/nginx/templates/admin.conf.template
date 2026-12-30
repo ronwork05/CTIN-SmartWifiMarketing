@@ -1,0 +1,120 @@
+# Admin Edge Nginx Server Template (CP2-03, Q6-Default, ADR-013)
+# Placeholders (resolved via infra/.env on Lab VM; never commit real values):
+# - ${ADMIN_DOMAIN}     -> <admin-domain> (internal Lab DNS A record -> <lab-ip>)
+# - ${ADMIN_LAN_CIDR}   -> <admin-lan-cidr> (admin workstation subnet)
+# - ${AP22_MGMT_IP}     -> <ap22-mgmt-ip> (always denied, even when inside ADMIN_LAN_CIDR)
+# - ${ADMIN_HTTPS_PORT} -> host port published to container 8443/tcp (default 8443)
+#
+# Isolation rules (INV-2 Zero-Trust / Fail-Closed):
+# - <admin-domain> and the admin HTTPS port MUST NEVER be added to AP22 Allowed Domains / Walled Garden.
+# - Reuses upstream swm_backend declared in portal.conf.template (shared http context).
+# - admin-ui is resolved per request via Docker embedded DNS so a stopped admin-ui container
+#   never prevents Nginx (and the Captive Portal on 443) from starting.
+# - Unresolved placeholders make `nginx -t` fail (Fail-Closed, no bypass).
+
+limit_req_zone $binary_remote_addr zone=swm_admin_login:10m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=swm_admin_api:10m rate=20r/s;
+
+# Reject unknown Host / SNI on the admin port at TLS handshake
+server {
+    listen 8443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}
+
+server {
+    listen 8443 ssl;
+    http2 on;
+    server_name ${ADMIN_DOMAIN};
+
+    ssl_certificate /etc/nginx/certs/admin.crt;
+    ssl_certificate_key /etc/nginx/certs/admin.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
+    ssl_prefer_server_ciphers off;
+    ssl_session_tickets off;
+    ssl_session_cache shared:SWM_ADMIN_SSL:10m;
+    ssl_session_timeout 10m;
+
+    # IP allowlist - first match wins: AP22 deny MUST precede the admin LAN allow
+    deny ${AP22_MGMT_IP};
+    allow ${ADMIN_LAN_CIDR};
+    deny all;
+
+    # Docker embedded DNS (runtime resolution of admin-ui)
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    resolver_timeout 3s;
+
+    include /etc/nginx/snippets/security-headers.conf;
+
+    # Fail-Closed 503 when backend/admin-ui is unavailable (4xx such as 401/403/409 pass through)
+    proxy_intercept_errors on;
+    error_page 502 503 504 =503 /503-fail-closed.html;
+
+    location = /503-fail-closed.html {
+        internal;
+        root /etc/nginx/html;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+    }
+
+    # Block internal AAA/service routes
+    location ^~ /internal/ {
+        return 403;
+    }
+
+    # Admin login (strict rate limit; backend also rate-limits per IP + email)
+    location = /api/v1/auth/login {
+        limit_except POST { deny all; }
+        limit_req zone=swm_admin_login burst=5 nodelay;
+        limit_conn swm_conn_per_ip 10;
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header X-Request-ID;
+        proxy_hide_header Cache-Control;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        include /etc/nginx/snippets/proxy-params.conf;
+        proxy_pass http://swm_backend;
+    }
+
+    # Same-origin Auth (/api/v1/auth/logout, /api/v1/auth/me) + Admin API -> backend:8000
+    location ^~ /api/v1/ {
+        limit_req zone=swm_admin_api burst=40 nodelay;
+        limit_conn swm_conn_per_ip 20;
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header X-Request-ID;
+        proxy_hide_header Cache-Control;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        include /etc/nginx/snippets/proxy-params.conf;
+        proxy_pass http://swm_backend;
+    }
+
+    # Admin UI (Next.js standalone, admin-ui:3000 on swm_internal)
+    location / {
+        limit_req zone=swm_admin_api burst=40 nodelay;
+        limit_conn swm_conn_per_ip 30;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header X-Request-ID;
+        add_header Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()" always;
+        add_header X-Request-ID $request_id always;
+        include /etc/nginx/snippets/proxy-params.conf;
+        set $swm_admin_ui_upstream admin-ui:3000;
+        proxy_pass http://$swm_admin_ui_upstream;
+    }
+}

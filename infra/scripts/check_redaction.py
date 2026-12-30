@@ -27,6 +27,8 @@ SKIP_DIR_NAMES: frozenset[str] = frozenset(
         ".mypy_cache",
         ".ruff_cache",
         "node_modules",
+        ".next",
+        "out",
     }
 )
 

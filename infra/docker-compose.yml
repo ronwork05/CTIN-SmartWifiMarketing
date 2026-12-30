@@ -5,6 +5,7 @@
 # All secrets/IPs/domains come from infra/.env or environment variables.
 # Default fallbacks below use placeholders so `docker compose config` validates cleanly;
 # runtime startup in backend & freeradius rejects unresolved placeholders (Fail-Closed).
+# CP2-03: admin-ui service + Admin edge vhost on ${ADMIN_HTTPS_PORT} (outside AP22 Walled Garden)
 
 name: swm-lab
 
@@ -82,6 +83,11 @@ services:
       SWM_GRANT_WINDOW_SECONDS: ${SWM_GRANT_WINDOW_SECONDS:-120}
       SWM_SESSION_TIMEOUT_SECONDS: ${SWM_SESSION_TIMEOUT_SECONDS:-900}
       SWM_PORTAL_RATE_LIMIT_PER_MIN: ${SWM_PORTAL_RATE_LIMIT_PER_MIN:-30}
+      SWM_ADMIN_SESSION_TTL_SECONDS: ${SWM_ADMIN_SESSION_TTL_SECONDS:-28800}
+      SWM_ADMIN_MFA_ENABLED: ${SWM_ADMIN_MFA_ENABLED:-false}
+      SWM_ADMIN_COOKIE_SECURE: ${SWM_ADMIN_COOKIE_SECURE:-true}
+      SWM_ADMIN_LOGIN_RATE_LIMIT_PER_MIN: ${SWM_ADMIN_LOGIN_RATE_LIMIT_PER_MIN:-5}
+      SWM_ADMIN_LOGIN_IP_RATE_LIMIT_PER_MIN: ${SWM_ADMIN_LOGIN_IP_RATE_LIMIT_PER_MIN:-20}
       DEFAULT_TENANT_CODE: ${DEFAULT_TENANT_CODE:-ctin-lab-tenant}
       DEFAULT_LOCATION_CODE: ${DEFAULT_LOCATION_CODE:-ctin-lab-site-01}
       AP22_VENDOR_CODE: ${AP22_VENDOR_CODE:-hpe_instant_on}
@@ -100,6 +106,43 @@ services:
       retries: 5
       start_period: 15s
 
+  admin-ui:
+    build:
+      context: ../admin-ui
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    user: "1001:1001"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512m
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      INTERNAL_API_BASE_URL: ${INTERNAL_API_BASE_URL:-http://backend:8000}
+    expose:
+      - "3000"
+    depends_on:
+      backend:
+        condition: service_started
+    networks:
+      - swm_internal
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/api/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped
@@ -112,9 +155,14 @@ services:
     environment:
       TZ: ${TZ:-Etc/UTC}
       PORTAL_DOMAIN: ${PORTAL_DOMAIN:-<portal-domain>}
-      NGINX_ENVSUBST_FILTER: "^PORTAL_DOMAIN$$"
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:-<admin-domain>}
+      ADMIN_HTTPS_PORT: ${ADMIN_HTTPS_PORT:-8443}
+      ADMIN_LAN_CIDR: ${ADMIN_LAN_CIDR:-<admin-lan-cidr>}
+      AP22_MGMT_IP: ${AP22_MGMT_IP:-<ap22-mgmt-ip>}
+      NGINX_ENVSUBST_FILTER: "^(PORTAL_DOMAIN|ADMIN_DOMAIN|ADMIN_HTTPS_PORT|ADMIN_LAN_CIDR|AP22_MGMT_IP)$$"
     ports:
       - "${NGINX_BIND_ADDRESS:-0.0.0.0}:443:443"
+      - "${NGINX_BIND_ADDRESS:-0.0.0.0}:${ADMIN_HTTPS_PORT:-8443}:8443"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/templates:/etc/nginx/templates:ro
@@ -127,7 +175,7 @@ services:
     networks:
       - swm_internal
     healthcheck:
-      test: ["CMD-SHELL", "test -s /var/run/nginx.pid && kill -0 \"$$(cat /var/run/nginx.pid)\" && nc -z 127.0.0.1 443"]
+      test: ["CMD-SHELL", "test -s /var/run/nginx.pid && kill -0 \"$$(cat /var/run/nginx.pid)\" && nc -z 127.0.0.1 443 && nc -z 127.0.0.1 8443"]
       interval: 10s
       timeout: 5s
       retries: 3
