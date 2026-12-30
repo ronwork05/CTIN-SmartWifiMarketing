@@ -2,13 +2,12 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { hasPermission, NAV_ITEMS } from "@/lib/navigation";
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { session, signOut } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -17,7 +16,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
     setSigningOut(true);
     try {
       await signOut();
-      router.replace("/login");
     } finally {
       setSigningOut(false);
     }

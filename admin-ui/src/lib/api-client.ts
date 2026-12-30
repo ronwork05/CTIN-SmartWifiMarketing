@@ -74,6 +74,19 @@ function extractErrorEnvelope(payload: unknown): SwmErrorEnvelope["error"] | nul
   };
 }
 
+export const UNAUTHORIZED_EVENT_NAME = "swm:unauthorized";
+
+function notifyUnauthorizedIfSessionExpired(path: string, status: number): void {
+  if (status !== 401 || typeof window === "undefined") {
+    return;
+  }
+  const normalized = path.split("?")[0] ?? path;
+  if (normalized === "/api/v1/auth/login" || normalized === "/api/v1/auth/me") {
+    return;
+  }
+  window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT_NAME));
+}
+
 function fallbackErrorMessage(status: number): { code: string; message: string } {
   if (status === 401) {
     return { code: "UNAUTHENTICATED", message: "Authentication is required to continue." };
@@ -161,6 +174,7 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
+    notifyUnauthorizedIfSessionExpired(path, response.status);
     const contentType = response.headers.get("content-type") ?? "";
     const headerCorr = response.headers.get("x-request-id") ?? undefined;
 

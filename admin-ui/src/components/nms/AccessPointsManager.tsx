@@ -59,6 +59,7 @@ export function AccessPointsManager() {
   );
   const [retireReason, setRetireReason] = useState("");
   const [retireSnapshotRef, setRetireSnapshotRef] = useState("");
+  const [retireSnapshotConfirmed, setRetireSnapshotConfirmed] = useState(false);
   const [retiring, setRetiring] = useState(false);
   const [retireError, setRetireError] = useState<string | null>(null);
   const [retireConflict, setRetireConflict] = useState<ConflictState | null>(
@@ -129,6 +130,7 @@ export function AccessPointsManager() {
     setRetireTarget(ap);
     setRetireReason("");
     setRetireSnapshotRef("");
+    setRetireSnapshotConfirmed(false);
     setRetireError(null);
     setRetireConflict(null);
   }
@@ -454,6 +456,7 @@ export function AccessPointsManager() {
           locations={locations}
           adapters={adapters}
           onClose={() => setFormOpen(false)}
+          onReloaded={() => void loadData()}
           onSaved={() => {
             setFormOpen(false);
             void loadData();
@@ -533,6 +536,20 @@ export function AccessPointsManager() {
                 />
               </label>
 
+              <label className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-950">
+                <input
+                  type="checkbox"
+                  checked={retireSnapshotConfirmed}
+                  onChange={(e) => setRetireSnapshotConfirmed(e.target.checked)}
+                  className="mt-0.5 h-3.5 w-3.5 rounded border-amber-400 text-amber-700"
+                  required
+                />
+                <span>
+                  I confirm Snapshot <strong>S1 / S4</strong> has been checked
+                  outside the repo before retiring this AP.
+                </span>
+              </label>
+
               <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
                 <button
                   type="button"
@@ -544,7 +561,7 @@ export function AccessPointsManager() {
                 </button>
                 <button
                   type="submit"
-                  disabled={retiring}
+                  disabled={retiring || !retireSnapshotConfirmed}
                   className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
                 >
                   {retiring ? "Retiring..." : "Confirm Retire"}

@@ -21,7 +21,7 @@ export default function OverviewPage() {
           </p>
         </div>
         <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
-          INV-1..5 Enforced · CP2-0 Batch 1
+          INV-1..5 Enforced · CP2-0 NMS
         </span>
       </div>
 
@@ -125,11 +125,11 @@ export default function OverviewPage() {
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                       permitted
-                        ? "bg-slate-100 text-slate-700"
+                        ? "bg-emerald-50 text-emerald-800"
                         : "bg-amber-50 text-amber-800"
                     }`}
                   >
-                    {permitted ? "N/A · Ready" : "Restricted"}
+                    {permitted ? "Active" : "Restricted"}
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm text-slate-600">{item.description}</p>

@@ -6,18 +6,22 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { sanitizeNextPath } from "@/lib/navigation";
 
 export function AuthGuard({ children }: { children: ReactNode }) {
-  const { status, session } = useAuth();
+  const { status, session, isSigningOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
     if (status === "unauthenticated") {
+      if (isSigningOut) {
+        router.replace("/login");
+        return;
+      }
       const target = sanitizeNextPath(pathname);
       const loginUrl =
         target !== "/" ? `/login?next=${encodeURIComponent(target)}` : "/login";
       router.replace(loginUrl);
     }
-  }, [status, pathname, router]);
+  }, [status, isSigningOut, pathname, router]);
 
   if (status === "loading") {
     return (

@@ -2,6 +2,10 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import {
+  SnapshotConfirmModal,
+  type SnapshotConfirmPayload,
+} from "@/components/common/SnapshotConfirmModal";
+import {
   createAccessPoint,
   fetchAccessPoint,
   formatErrorMessage,
@@ -37,6 +41,7 @@ interface AccessPointFormModalProps {
   adapters: VendorCatalogEntry[];
   onClose: () => void;
   onSaved: (saved: AccessPointView) => void;
+  onReloaded?: (fresh: AccessPointView) => void;
 }
 
 let rowCounter = 1;
@@ -70,6 +75,7 @@ export function AccessPointFormModal({
   adapters,
   onClose,
   onSaved,
+  onReloaded,
 }: AccessPointFormModalProps) {
   const selectableLocations = useMemo(
     () =>
@@ -108,6 +114,11 @@ export function AccessPointFormModal({
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<ConflictState | null>(null);
+  const [pendingSensitive, setPendingSensitive] = useState<{
+    parsedHosts: string[];
+    ssidMap: Record<string, string>;
+    summary: string[];
+  } | null>(null);
 
   const selectedAdapter = useMemo(
     () => adapters.find((item) => item.vendor_code === adapterCode) ?? null,
@@ -134,6 +145,7 @@ export function AccessPointFormModal({
       setApMac("");
       setConflict(null);
       setFormError(null);
+      onReloaded?.(fresh);
     } catch (err) {
       setFormError(formatErrorMessage(err, "Failed to reload latest version."));
     } finally {
@@ -166,9 +178,49 @@ export function AccessPointFormModal({
         setSaving(false);
         return;
       }
+      if (Object.prototype.hasOwnProperty.call(ssidMap, trimmedSsid)) {
+        setFormError(`Duplicate SSID key "${trimmedSsid}" in SSID Map.`);
+        setSaving(false);
+        return;
+      }
       ssidMap[trimmedSsid] = trimmedBinding;
     }
 
+    const summary: string[] = [];
+    if (!editingAp) {
+      summary.push(`Register AP: ${apIdentifier.trim()}`);
+      summary.push(`allowed_grant_hosts_json: ${parsedHosts.join(", ")}`);
+    } else {
+      const prevHosts = [...editingAp.allowed_grant_hosts_json].sort().join(",");
+      const nextHosts = [...parsedHosts].sort().join(",");
+      if (prevHosts !== nextHosts) {
+        summary.push(`allowed_grant_hosts_json -> ${parsedHosts.join(", ")}`);
+      }
+      if (JSON.stringify(editingAp.ssid_map) !== JSON.stringify(ssidMap)) {
+        summary.push("ssid_map bindings updated");
+      }
+      if (editingAp.status !== status) {
+        summary.push(`status: ${editingAp.status} -> ${status}`);
+      }
+    }
+
+    if (summary.length > 0) {
+      setSaving(false);
+      setPendingSensitive({ parsedHosts, ssidMap, summary });
+      return;
+    }
+
+    await executeSave(parsedHosts, ssidMap, snapshotRef.trim() || null);
+  }
+
+  async function executeSave(
+    parsedHosts: string[],
+    ssidMap: Record<string, string>,
+    effectiveSnapshotRef: string | null,
+  ) {
+    setSaving(true);
+    setFormError(null);
+    setConflict(null);
     try {
       let saved: AccessPointView;
       if (editingAp) {
@@ -182,7 +234,7 @@ export function AccessPointFormModal({
           ssid_map: ssidMap,
           allowed_grant_hosts_json: parsedHosts,
           status,
-          snapshot_ref: snapshotRef.trim() || null,
+          snapshot_ref: effectiveSnapshotRef,
         });
       } else {
         const createStatus = status === "RETIRED" ? "ACTIVE" : status;
@@ -195,12 +247,14 @@ export function AccessPointFormModal({
           ssid_map: ssidMap,
           allowed_grant_hosts_json: parsedHosts,
           status: createStatus,
-          snapshot_ref: snapshotRef.trim() || null,
+          snapshot_ref: effectiveSnapshotRef,
         });
       }
       setApMac("");
+      setPendingSensitive(null);
       onSaved(saved);
     } catch (err) {
+      setPendingSensitive(null);
       if (isConflictError(err)) {
         setConflict({
           message: err.message,
@@ -212,6 +266,21 @@ export function AccessPointFormModal({
     } finally {
       setSaving(false);
     }
+  }
+
+  function handleSnapshotConfirm(payload: SnapshotConfirmPayload) {
+    if (!pendingSensitive || !payload.snapshotConfirmed) {
+      return;
+    }
+    const effectiveRef = payload.snapshotRef ?? (snapshotRef.trim() || null);
+    if (effectiveRef) {
+      setSnapshotRef(effectiveRef);
+    }
+    void executeSave(
+      pendingSensitive.parsedHosts,
+      pendingSensitive.ssidMap,
+      effectiveRef,
+    );
   }
 
   return (
@@ -509,6 +578,18 @@ export function AccessPointFormModal({
           </div>
         </form>
       </div>
+
+      <SnapshotConfirmModal
+        open={pendingSensitive !== null}
+        title="Confirm Sensitive AP Change"
+        description="Modifying Auth Grant hosts, SSID mappings, or AP status requires verifying Pre-Change Snapshot S1/S4."
+        changeSummary={pendingSensitive?.summary ?? []}
+        initialSnapshotRef={snapshotRef}
+        confirmLabel={editingAp ? "Confirm & Save AP" : "Confirm & Register AP"}
+        submitting={saving}
+        onCancel={() => setPendingSensitive(null)}
+        onConfirm={handleSnapshotConfirm}
+      />
     </div>
   );
 }
