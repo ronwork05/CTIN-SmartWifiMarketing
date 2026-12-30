@@ -195,6 +195,7 @@ jobs:
           tests/unit
           tests/contract
           tests/integration/test_portal_flow_fail_closed.py
+          tests/integration/test_nms_inventory_api.py
           tests/integration/test_capability_truth_and_static_checks.py
 
       - name: Verify offline Alembic SQL generation
@@ -251,7 +252,12 @@ jobs:
 
       - name: Run live migration and portal integration tests (assert zero skipped)
         run: |
-          pytest -c backend/pyproject.toml tests/integration/test_m001_migration.py tests/unit/test_m002_auth_migration.py tests/integration/test_portal_flow_fail_closed.py -v --junitxml=pytest-db.xml
+          pytest -c backend/pyproject.toml \
+            tests/integration/test_m001_migration.py \
+            tests/unit/test_m002_auth_migration.py \
+            tests/integration/test_portal_flow_fail_closed.py \
+            tests/integration/test_nms_inventory_api.py \
+            -v --junitxml=pytest-db.xml
           python - <<'PY'
           import xml.etree.ElementTree as ET
           root = ET.parse("pytest-db.xml").getroot()
