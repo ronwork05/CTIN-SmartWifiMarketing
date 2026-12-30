@@ -132,7 +132,7 @@ Mọi giá trị nhạy cảm là **placeholder**; giá trị thật lưu ngoài
 | RADIUS Auth/Acct; Control/Data separation | `TC-CP1-07` | ☑ PASS | ☑ `2026-12-24` |
 | Log `UTC ±5s` + Snapshot Rollback | `TC-CP1-12` | ☑ PASS | ☑ `2026-12-24` |
 
-> **Xác nhận PO Sign-off CP1:** PO đã rà soát và ký duyệt nghiệm thu CP1 ngày `2026-12-24` (chi tiết tại [cp1-acceptance-packet.md](./cp1-acceptance-packet.md); đã nâng Pre-Sign-off `S1..S4` lên `Golden = Y`; đã gắn tag `v0.1.0-cp1` ngày `2026-12-29` tại `dd6a210` sau gói post-CP1 hygiene).
+> **Xác nhận PO Sign-off CP1:** PO đã rà soát và ký duyệt nghiệm thu CP1 ngày `2026-12-24` (chi tiết tại [cp1-acceptance-packet.md](./checkpoints/cp1-acceptance-packet.md); đã nâng Pre-Sign-off `S1..S4` lên `Golden = Y`; đã gắn tag `v0.1.0-cp1` ngày `2026-12-29` tại `dd6a210` sau gói post-CP1 hygiene).
 
 ### 6.2. CP2
 
