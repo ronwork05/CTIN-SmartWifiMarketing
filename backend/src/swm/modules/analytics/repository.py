@@ -6,7 +6,7 @@ from copy import deepcopy
 from typing import Any, Protocol, runtime_checkable
 from uuid import UUID
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,6 +51,21 @@ class AuditLogRepository(Protocol):
 
     async def append(self, record: AuditLogRecord) -> AuditLogRecord:
         """Append a new masked audit log record."""
+        ...
+
+    async def list_entries(
+        self,
+        tenant_id: UUID,
+        *,
+        action: str | None = None,
+        resource_type: str | None = None,
+        outcome: AuditOutcome | None = None,
+        correlation_id: str | None = None,
+        snapshot_only: bool = False,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[AuditLogRecord], int]:
+        """Return paginated masked audit log entries strictly scoped to ``tenant_id``."""
         ...
 
 
@@ -248,6 +263,47 @@ class SqlAlchemyAuditLogRepository:
             raise FailClosedError("Database unavailable while recording audit log.") from exc
         return _orm_to_audit_record(row)
 
+    async def list_entries(
+        self,
+        tenant_id: UUID,
+        *,
+        action: str | None = None,
+        resource_type: str | None = None,
+        outcome: AuditOutcome | None = None,
+        correlation_id: str | None = None,
+        snapshot_only: bool = False,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[AuditLogRecord], int]:
+        """List immutable audit log rows strictly scoped to ``tenant_id`` (read-only)."""
+        conditions = [AuditLog.tenant_id == tenant_id]
+        if action:
+            conditions.append(AuditLog.action.startswith(action.strip()))
+        if resource_type:
+            conditions.append(AuditLog.resource_type == resource_type.strip())
+        if outcome is not None:
+            conditions.append(AuditLog.outcome == outcome.value)
+        if correlation_id:
+            conditions.append(AuditLog.correlation_id == correlation_id.strip())
+        if snapshot_only:
+            conditions.append(AuditLog.detail.has_key("snapshot_ref"))
+            conditions.append(AuditLog.detail["snapshot_ref"].astext != "")
+
+        count_stmt = select(func.count()).select_from(AuditLog).where(*conditions)
+        data_stmt = (
+            select(AuditLog)
+            .where(*conditions)
+            .order_by(AuditLog.occurred_at.desc(), AuditLog.audit_id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        try:
+            total = int(await self._session.scalar(count_stmt) or 0)
+            rows = (await self._session.scalars(data_stmt)).all()
+        except SQLAlchemyError as exc:
+            raise FailClosedError("Database unavailable while querying audit logs.") from exc
+        return [_orm_to_audit_record(row) for row in rows], total
+
 
 class InMemoryAuditLogRepository:
     """Strictly append-only in-memory audit log repository for unit testing."""
@@ -264,3 +320,42 @@ class InMemoryAuditLogRepository:
     def count(self) -> int:
         """Return number of appended audit entries."""
         return len(self._entries)
+
+    async def list_entries(
+        self,
+        tenant_id: UUID,
+        *,
+        action: str | None = None,
+        resource_type: str | None = None,
+        outcome: AuditOutcome | None = None,
+        correlation_id: str | None = None,
+        snapshot_only: bool = False,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[AuditLogRecord], int]:
+        """List immutable in-memory audit entries strictly scoped to ``tenant_id``."""
+        norm_action = action.strip() if action else None
+        norm_resource = resource_type.strip() if resource_type else None
+        norm_corr = correlation_id.strip() if correlation_id else None
+
+        matched: list[AuditLogRecord] = []
+        for entry in self._entries:
+            if entry.tenant_id != tenant_id:
+                continue
+            if norm_action and not entry.action.startswith(norm_action):
+                continue
+            if norm_resource and entry.resource_type != norm_resource:
+                continue
+            if outcome is not None and entry.outcome != outcome:
+                continue
+            if norm_corr and entry.correlation_id != norm_corr:
+                continue
+            if snapshot_only:
+                snap = entry.detail.get("snapshot_ref")
+                if not isinstance(snap, str) or not snap.strip():
+                    continue
+            matched.append(entry.model_copy(update={"detail": deepcopy(entry.detail)}))
+
+        matched.sort(key=lambda e: (ensure_utc(e.occurred_at), str(e.audit_id)), reverse=True)
+        total = len(matched)
+        return matched[offset : offset + limit], total

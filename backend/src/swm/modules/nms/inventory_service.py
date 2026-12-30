@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Protocol
@@ -341,6 +341,7 @@ class NmsInventoryService:
         mac_hash_key_version: str = "v1",
         nms_config: NmsConfig | None = None,
         audit_writer: AuditWriter | None = None,
+        redirect_hosts_provider: Callable[[UUID], Awaitable[Sequence[str]]] | None = None,
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
         self._repository = repository
@@ -349,7 +350,22 @@ class NmsInventoryService:
         self._mac_hash_key_version = mac_hash_key_version
         self._nms_config = nms_config or NmsConfig()
         self._audit_writer = audit_writer
+        self._redirect_hosts_provider = redirect_hosts_provider
         self._clock = clock
+
+    async def _assert_grant_hosts_disjoint(
+        self, tenant_id: UUID, grant_hosts: Sequence[str]
+    ) -> None:
+        if self._redirect_hosts_provider is None:
+            return
+        raw_redirect_hosts = await self._redirect_hosts_provider(tenant_id)
+        redirect_set = {h.strip().lower() for h in raw_redirect_hosts if h and h.strip()}
+        overlap = sorted(redirect_set & {h.strip().lower() for h in grant_hosts if h and h.strip()})
+        if overlap:
+            raise ValidationError(
+                f"Grant host(s) {overlap} belong to the post-connect redirect allowlist "
+                "and cannot be added to allowed_grant_hosts_json."
+            )
 
     async def _write_audit(
         self,
@@ -927,6 +943,7 @@ class NmsInventoryService:
             norm_hosts = validate_allowed_grant_hosts(allowed_grant_hosts_json)
         except UnsafeApConfigurationError as exc:
             raise ValidationError(str(exc)) from exc
+        await self._assert_grant_hosts_disjoint(principal.tenant_id, norm_hosts)
 
         resolved_mac_hash = self._resolve_ap_mac_hash(ap_mac=ap_mac, ap_mac_hash=ap_mac_hash)
 
@@ -1063,6 +1080,7 @@ class NmsInventoryService:
                 norm_hosts = validate_allowed_grant_hosts(allowed_grant_hosts_json)
             except UnsafeApConfigurationError as exc:
                 raise ValidationError(str(exc)) from exc
+            await self._assert_grant_hosts_disjoint(principal.tenant_id, norm_hosts)
             values["allowed_grant_hosts_json"] = list(norm_hosts)
 
         retiring = False

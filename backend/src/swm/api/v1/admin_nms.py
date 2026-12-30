@@ -32,6 +32,8 @@ from swm.db.enums import (
     SessionObservationState,
 )
 from swm.modules.analytics.audit import AuditLogger
+from swm.modules.cms.admin_repository import SqlAlchemyCmsAdminRepository
+from swm.modules.cms.admin_service import CmsAdminService, resolve_default_redirect_hosts
 from swm.modules.nms.config import NmsConfig, resolve_nms_config
 from swm.modules.nms.inventory_models import (
     AccessPointView,
@@ -171,6 +173,10 @@ async def get_nms_inventory_service(
     if session is None:
         raise FailClosedError("Database session unavailable under fail-closed policy.")
     nms_config = _get_nms_config(request)
+    cms_service = CmsAdminService(
+        SqlAlchemyCmsAdminRepository(session),
+        default_redirect_hosts=resolve_default_redirect_hosts(),
+    )
     return NmsInventoryService(
         SqlAlchemyNmsInventoryRepository(session),
         runtime.adapter_registry,
@@ -178,6 +184,7 @@ async def get_nms_inventory_service(
         mac_hash_key_version=runtime.settings.mac_hash_key_version,
         nms_config=nms_config,
         audit_writer=AuditLogger.from_session(session),
+        redirect_hosts_provider=cms_service.list_effective_redirect_hosts_for_tenant,
     )
 
 
