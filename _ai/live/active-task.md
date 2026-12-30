@@ -4,30 +4,30 @@
 
 ## Metadata
 
-- **Task ID:** `CP2-BATCH2-001`
-- **Title:** Batch 2 (`CP2-04..06`) — NMS Inventory, Capability Matrix, RADIUS Observation & Integration Tests
+- **Task ID:** `CP2-BATCH3-001`
+- **Title:** Batch 3 (`CP2-07..09`) — Remote Redirect, Dual Allowlist, Audit Logs & Live AP22 Gate (`CP2-0` Complete)
 - **Status:** `done` (`idle` | `in_progress` | `blocked` | `done`)
 - **Branch:** `feat/cp2-nms-and-portal` *(branched from `main` `3336d07`, tag `v0.1.0-cp1`)*
-- **Owner:** Batch 2 Execution Team (`CP2-04` Backend, `CP2-05` Frontend, `CP2-06` QA)
+- **Owner:** Batch 3 Execution Team (`CP2-07` Backend, `CP2-08` Frontend, `CP2-09` Live QA / Evidence)
 - **Updated:** `2026-12-30`
 
 ## Objective
 
-- Triển khai và kiểm chứng toàn diện **Batch 2 (`CP2-04..06`)** của `CP2-0` (NMS Soft CRUD cho `locations` & `access_points`, Capability Matrix trung thực, tách bạch `health_state`/`last_observed_at` vs `lifecycle_state`/`observation_state`, UI `admin-ui/` kèm drawer Runbook `Planning/07 §3.1`, và suite tích hợp `TC-CP2-11/12` + `INV-5`), đồng bộ tài liệu `.md`, commit nguyên tử và push lên `origin/feat/cp2-nms-and-portal`.
+- Triển khai, kiểm chứng live trên `VM_Lab` + AP22 thật và đóng **Batch 3 (`CP2-07..09`)** — hoàn tất toàn bộ chặng **`CP2-0` NMS (`9/18` task Done)** (`TC-CP2-11..13` PASS, `reconcile_logs.py` `UTC ±5s` `3/3` `0.000s`, Redaction 7/7 `0` findings), đồng bộ tài liệu `.md` và dừng tại cổng PO trước khi mở Batch 4 (`CP2-a`).
 
 ## Scope & Non-Goals
 
-- **In scope:** `CP2-04` (NMS API/service/repo/config), `CP2-05` (`admin-ui/` Locations, Access Points, Capability Matrix, Runbook Drawer, Sessions table), `CP2-06` (`tests/integration/test_nms_inventory_api.py` + CI-parity checks), đồng bộ `.md`, commit & push lên `feat/cp2-nms-and-portal`.
-- **Out of scope:** `git merge` vào `main`, `git tag`, `infra/`, `.github/workflows/ci.yml`, `CP2-07..09` (Batch 3), biểu đồ/KPI CP3, triển khai live `VM_Lab`.
+- **In scope:** `CP2-07` (immutable redirect revision API, dual `https://` allowlists, masked `audit-logs` API, `QA-06`), `CP2-08` (`/redirects`, `/audit-logs`, `SnapshotConfirmModal`, `QA-03..05`, `QA-07`), `CP2-09` (live `TC-CP2-11..13` on `VM_Lab` + real AP22, P1 fix `b90fa27` propagating `redirect_after_connect` into AP22 `HTML_FORM_POST` `url` field, `reconcile_logs.py` `UTC ±5s`), `test_auth_rbac.py:243` flake fix (`432fa85`), CI `10/10 @live_pg` (`3e4e188`), docs sync (`QA-08`).
+- **Out of scope:** `git merge` vào `main`, `git tag`, `Planning/06` §6.2 sign-off checkboxes, Batch 4 (`CP2-10..12` / `CP2-a`), biểu đồ/KPI CP3.
 
 ## Checklist
 
-- [x] `CP2-04`: `NmsConfig` (`SWM_SESSION_STALE_SECONDS=960`), DTO/repository/service soft CRUD `locations` & `access_points` (`row_version` → `409 CONFLICT`, Archive/Retire, cấm xóa cứng), Capability Matrix từ `AdapterRegistry`, `GET /api/v1/admin/access-points/{ap_id}/sessions` tách `lifecycle_state` vs `observation_state`, unit tests `tests/unit/test_admin_nms.py`.
-- [x] `CP2-05`: `admin-ui/` màn hình `/locations`, `/access-points`, `/access-points/[apId]`, `CapabilityMatrixPanel` (khóa Tier 2 theo `tier2_actions_enabled`, `0` vendor branching), `RunbookDrawer` (`Planning/07 §3.1`), `ApSessionsTable`, xử lý `409 CONFLICT` kèm reload, build standalone pass.
-- [x] `CP2-06`: `tests/integration/test_nms_inventory_api.py` (`TC-CP2-11`, `TC-CP2-12`, dual-stack `INV-5`, 1 `@live_pg`), chuẩn hóa format `test_admin_nms.py` theo `backend/pyproject.toml`, full CI-parity verification (`ruff`, `mypy`, `pytest`, `eslint`, `tsc`, `next build`, `INV-5`, `check_redaction.py`, LF).
-- [x] Lưu trữ `CP2-BATCH1-001` tại `_ai/archive/2026-12-30-cp2-batch1-001.md`; cập nhật `Planning/00-index.md`, `Planning/checkpoints/cp2-execution-plan.md`, `README.md`, `_ai/live/active-task.md`, `_ai/live/handoff.md`.
-- [x] Commit nguyên tử (`CP2-04`, `CP2-05`, `CP2-06`, `docs`) và push lên `origin/feat/cp2-nms-and-portal` (theo chỉ thị PO).
-- [ ] PO xác nhận mở Batch 3 (`CP2-07..09`; lưu ý bật `VM_Lab` + AP22 thật cho `CP2-09`).
+- [x] `CP2-07` (`b0123bd`): `admin_campaigns.py`, `admin_audit.py`, `modules/cms/admin_*`, `analytics/repository.py` `list_entries`, `QA-06` `Cache-Control: no-store` trên `/api/v1`, mutual exclusion dual allowlist, tests `tests/unit/test_admin_campaigns_and_audit.py`.
+- [x] `CP2-08` (`f45a8db`): `/redirects`, `/audit-logs`, `SnapshotConfirmModal` (`S1`/`S4` + `snapshot_ref`), `QA-03` reload sync, `QA-04` clean sign-out `/login`, `QA-05` Overview badge/cards, `QA-07` duplicate SSID guard.
+- [x] CI & test hardening: `3e4e188` (`10/10 @live_pg` in `db-integration`), `432fa85` (fix `test_auth_rbac.py:243` base64 padding-bit flake).
+- [x] `CP2-09` live gate (`b90fa27`): P1 fix propagating `redirect_after_connect` into AP22 `HTML_FORM_POST` hidden `url` field; `TC-CP2-11..13` **3/3 PASS** on `VM_Lab` + real AP22 (`iOS` & `Android`), `ACTIVE/STALE > 960s` verified live, redirect restored to `v3` (`https://example.com/demo-landing`), `reconcile_logs.py` `3/3` (`max_drift=0.000s`, `0` violations), redacted packet outside repo (`check_redaction.py`: `4` files, `0` findings).
+- [x] Lưu trữ `CP2-BATCH2-001` tại `_ai/archive/2026-12-30-cp2-batch2-001.md`; đồng bộ `Planning/00-index.md`, `Planning/checkpoints/cp2-execution-plan.md` (dọn `QA-08`), `README.md`, `_ai/live/active-task.md`, `_ai/live/handoff.md`.
+- [ ] PO xác nhận mở Batch 4 (`CP2-10..12` — chặng `CP2-a`: `m003_cp2_lead_consent`, Fast-Spike HTML & Lead/Consent Privacy).
 
 ## Verification Commands
 
@@ -35,15 +35,16 @@
 python -m ruff check --config backend/pyproject.toml backend/src backend/alembic infra/scripts tests
 python -m ruff format --check --config backend/pyproject.toml backend/src backend/alembic infra/scripts tests
 python -m mypy --config-file backend/pyproject.toml backend/src/swm backend/alembic infra/scripts tests
-python -m pytest -c backend/pyproject.toml
+python -m pytest -c backend/pyproject.toml -q
 python infra/scripts/check_zero_vendor_branching.py backend/src/swm --format text
 node admin-ui/scripts/check-zero-vendor-branching.mjs admin-ui/src --format text
 python infra/scripts/check_redaction.py . --exclude "tests/*" --exclude "Planning/docs/*" --exclude "admin-ui/package-lock.json" --format text
+npx --yes markdownlint-cli2@0.17.2 "**/*.md"
 ```
 
 ## References
 
 - SSOT Index: [Planning/00-index.md](../../Planning/00-index.md)
-- CP2 Plan (`In Progress 6/18`): [cp2-execution-plan.md](../../Planning/checkpoints/cp2-execution-plan.md)
-- SDD (Batch 2 NMS/Observation): [03-system-design-document.md](../../Planning/03-system-design-document.md)
+- CP2 Plan (`In Progress 9/18` — `CP2-0` Complete): [cp2-execution-plan.md](../../Planning/checkpoints/cp2-execution-plan.md)
+- Acceptance Matrix (`TC-CP2-11..13`): [06-lab-test-matrix-and-acceptance.md](../../Planning/06-lab-test-matrix-and-acceptance.md)
 - Rollback Runbook §3.1: [07-snapshot-rollback-and-recovery-strategy.md](../../Planning/07-snapshot-rollback-and-recovery-strategy.md)

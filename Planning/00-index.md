@@ -7,7 +7,7 @@ Thư mục `Planning/` là **nguồn chuẩn duy nhất (SSOT)** về định h�
 | **Phiên bản bộ tài liệu** | `v2.0` — `Active Baseline` |
 | **Quyền quyết định** | Project Owner / Researcher (PO) — Reviewer duy nhất |
 | **Nguồn quyết định** | [00-brainstorm.md](./00-brainstorm.md) (10 quyết định `A1..A6`, `B1..B4`) + Stack Option 1 + Git Option B |
-| **Phạm vi hiện tại** | Lab: `CP1` *(Done & PO Signed-off `2026-12-24`, tag `v0.1.0-cp1`)* → `CP2` *(In Progress `2026-12-30` — Pre-CP2 Snapshot `S1..S4` đã xác nhận ngoài repo; Batch 1–2 `CP2-01..06` Done, sẵn sàng mở Batch 3 `CP2-07..09`)* → `CP3 (5 live + 3 schema-ready)` → `CP-ADV` (định hướng) |
+| **Phạm vi hiện tại** | Lab: `CP1` *(Done & PO Signed-off `2026-12-24`, tag `v0.1.0-cp1`)* → `CP2` *(In Progress `2026-12-30` — Pre-CP2 Snapshot `S1..S4` đã xác nhận ngoài repo; Batch 1–3 `CP2-01..09` Done, hoàn tất chặng `CP2-0` NMS `9/18`, `TC-CP2-11..13` PASS trên AP22 thật, `UTC` drift `0.000s`, chờ PO mở Batch 4 `CP2-10..12` / `CP2-a`)* → `CP3 (5 live + 3 schema-ready)` → `CP-ADV` (định hướng) |
 
 ---
 
@@ -60,7 +60,7 @@ Mọi quyết định được xác lập lại từ đầu qua phiên phản bi
 | Checkpoint | Kế hoạch thực thi | Gói nghiệm thu | Trạng thái | NotebookLM |
 | :--- | :--- | :--- | :--- | :--- |
 | `CP1` | [checkpoint-1-execution-plan.md](./checkpoints/checkpoint-1-execution-plan.md) | [cp1-acceptance-packet.md](./checkpoints/cp1-acceptance-packet.md) | Completed & PO Signed-off (`2026-12-24`, tag `v0.1.0-cp1`) | Đã đóng (bật khi tra cứu) |
-| `CP2` | [cp2-execution-plan.md](./checkpoints/cp2-execution-plan.md) | `cp2-acceptance-packet.md` *(chưa tạo)* | In Progress (`2026-12-30`, `ADR-013 Accepted`) — Pre-CP2 Snapshot `S1..S4` đã xác nhận ngoài repo; Batch 1–2 `CP2-01..06` Done, sẵn sàng mở Batch 3 `CP2-07..09` (`CP2-0` NMS → `CP2-a` → `CP2-b`) | Chỉ bật CP đang chạy |
+| `CP2` | [cp2-execution-plan.md](./checkpoints/cp2-execution-plan.md) | `cp2-acceptance-packet.md` *(chưa tạo)* | In Progress (`2026-12-30`, `ADR-013 Accepted`) — Pre-CP2 Snapshot `S1..S4` đã xác nhận ngoài repo; Batch 1–3 `CP2-01..09` Done (hoàn tất chặng `CP2-0` NMS `9/18`, `TC-CP2-11..13` PASS trên AP22 thật, `UTC` drift `0.000s`), chờ PO mở Batch 4 `CP2-10..12` (`CP2-a`) | Chỉ bật CP đang chạy |
 
 ### 3.2. Kho tài liệu tham khảo gốc (`Planning/docs/` — chỉ đọc, không phải baseline)
 
