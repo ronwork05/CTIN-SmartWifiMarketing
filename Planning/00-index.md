@@ -52,7 +52,7 @@ Mọi quyết định được xác lập lại từ đầu qua phiên phản bi
 | 05 | [05-data-and-analytics-model.md](./05-data-and-analytics-model.md) | Canonical Model 18 bảng, định danh 2 tầng, PII/Consent, KPI | Active v2.0 | Bật/tắt (DB/CP2–3) |
 | 06 | [06-lab-test-matrix-and-acceptance.md](./06-lab-test-matrix-and-acceptance.md) | Inventory, `TC-CP1/2/3`, đối soát log `UTC ±5s`, Redaction, Sign-off | Active v2.0 | Cố định (4/7) |
 | 07 | [07-snapshot-rollback-and-recovery-strategy.md](./07-snapshot-rollback-and-recovery-strategy.md) | Snapshot `S1..S4`, Rollback `< 15 phút`, sự cố Fail-Closed, RPO/RTO | Active v2.0 | Bật/tắt (Ops/DR) |
-| 08 | [08-architecture-decision-records.md](./08-architecture-decision-records.md) | Nhật ký quyết định kiến trúc `ADR-001..012` | Active v2.0 | Bật/tắt |
+| 08 | [08-architecture-decision-records.md](./08-architecture-decision-records.md) | Nhật ký quyết định kiến trúc `ADR-001..013` (`ADR-013` *Proposed*) | Active v2.0 | Bật/tắt |
 | 09 | [09-risks-assumptions-and-open-items.md](./09-risks-assumptions-and-open-items.md) | `R-01..10`, `A-LAB-01..06`, `TBD-01..07`, checklist Small Size | Active (sống) | Bật/tắt |
 
 ### 3.1. Checkpoints (`Planning/checkpoints/`)
@@ -60,7 +60,7 @@ Mọi quyết định được xác lập lại từ đầu qua phiên phản bi
 | Checkpoint | Kế hoạch thực thi | Gói nghiệm thu | Trạng thái | NotebookLM |
 | :--- | :--- | :--- | :--- | :--- |
 | `CP1` | [checkpoint-1-execution-plan.md](./checkpoints/checkpoint-1-execution-plan.md) | [cp1-acceptance-packet.md](./checkpoints/cp1-acceptance-packet.md) | Completed & PO Signed-off (`2026-12-24`, tag `v0.1.0-cp1`) | Đã đóng (bật khi tra cứu) |
-| `CP2` | `cp2-execution-plan.md` *(chưa tạo)* | `cp2-acceptance-packet.md` *(chưa tạo)* | Sẵn sàng khởi tạo | Chỉ bật CP đang chạy |
+| `CP2` | [cp2-execution-plan.md](./checkpoints/cp2-execution-plan.md) | `cp2-acceptance-packet.md` *(chưa tạo)* | Kế hoạch đã lập — Chờ PO duyệt (`CP2-0` NMS → `CP2-a` → `CP2-b`) | Chỉ bật CP đang chạy |
 
 ### 3.2. Kho tài liệu tham khảo gốc (`Planning/docs/` — chỉ đọc, không phải baseline)
 

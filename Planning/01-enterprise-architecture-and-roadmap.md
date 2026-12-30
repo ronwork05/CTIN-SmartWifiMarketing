@@ -111,7 +111,7 @@ flowchart LR
 | Mốc | Mục tiêu | Phạm vi chính | Quyết định | Tài liệu chi tiết |
 | :--- | :--- | :--- | :---: | :--- |
 | **CP1** *(Done & PO Signed-off `2026-12-24`)* | Hardware-First & Multi-Vendor Foundation | Khung `VendorAdapter` Tier 1; E2E thật trên AP22; Guest VLAN; RADIUS; Snapshot Rollback | `B1`, `A2` | [04](./04-hardware-abstraction-and-adapter-spec.md), [06](./06-lab-test-matrix-and-acceptance.md), [07](./07-snapshot-rollback-and-recovery-strategy.md) |
-| **CP2** | Core Software & Extensible Portal | `SWM-DemoBasic`, `SWM-DemoAdvanced`; Dual-Track 2a → 2b | `B2` | [03](./03-system-design-document.md) |
+| **CP2** | Core Software & Extensible Portal | `CP2-0` (Dashboard AP NMS + khung `admin-ui/` + Auth/RBAC); `CP2-a/2b` (`SWM-DemoBasic`, `SWM-DemoAdvanced`, Dual-Track 2a → 2b) | `B2`, `ADR-013` *(Proposed)* | [03](./03-system-design-document.md), [cp2-execution-plan.md](./checkpoints/cp2-execution-plan.md) |
 | **CP3 (Lab)** | Connect Marketing — Quản trị & Phân tích | 5 hạng mục live (`#1–#5`) + 3 schema/API-ready (`#6–#8`) | `B3` | [03](./03-system-design-document.md), [05](./05-data-and-analytics-model.md) |
 | **CP-ADV** | Nâng cấp dài hạn | AI Smart Targeting, No-Code Builder, Multi-Vendor NMS Tier 2, HA/DR | — | [08](./08-architecture-decision-records.md) |
 
@@ -124,12 +124,13 @@ flowchart LR
 4. Đối chiếu log `UTC ±5s` (`analytics_events`/`network_sessions` ↔ RADIUS Accounting/Cloud Portal) + Snapshot Rollback chạy thử thành công.
 
 **CP2:**
-1. Nhịp **2a**: `SWM-DemoBasic` và `SWM-DemoAdvanced` chạy thật trên AP22 (Fast-Spike HTML, `B2 — Option B`).
-2. Nhịp **2b**: Hợp nhất vào **Config-Driven Template Engine** đọc `campaign_revisions.portal_flow_config` (`B2 — Option A`); thêm 1 flow mẫu mới (`video_gate` hoặc `survey`) **không sửa lõi Portal**.
-3. Lead + Consent ghi đúng (`ACCESS_TERMS` tách `MARKETING`); không PII thô trong log/`analytics_events`.
-4. Submit form khi chưa có xác nhận từ Data Plane **không** đánh dấu phiên `ACTIVE`.
+1. Chặng **`CP2-0` (Dashboard AP NMS — 3 đợt ngắn):** khung `admin-ui/` tách biệt Guest SSID; Auth/RBAC (`m002_cp2_auth_rbac`); CRUD mềm Location/AP (`row_version` `409`); Capability Truth AP22 Tier 2 `UNSUPPORTED` + Runbook (`0` vendor branching ở backend/frontend); tách `lifecycle_state` vs `observation_state` từ RADIUS; sửa từ xa `redirect_after_connect` qua revision bất biến + tách 2 allowlist `https://` + `audit_logs` + nhắc Snapshot `S1`/`S4` (`TC-CP2-11..13`).
+2. Nhịp **2a**: `SWM-DemoBasic` và `SWM-DemoAdvanced` chạy thật trên AP22 (Fast-Spike HTML, `B2 — Option B`).
+3. Nhịp **2b**: Hợp nhất vào **Config-Driven Template Engine** đọc `campaign_revisions.portal_flow_config` (`B2 — Option A`); thêm 1 flow mẫu mới (`video_gate` hoặc `survey`) **không sửa lõi Portal**.
+4. Lead + Consent ghi đúng (`ACCESS_TERMS` tách `MARKETING`); không PII thô trong log/`analytics_events`.
+5. Submit form khi chưa có xác nhận từ Data Plane **không** đánh dấu phiên `ACTIVE`.
 
-**CP3 (Lab) — vòng lặp khép kín:** Admin sửa Campaign → khách kết nối AP22 thấy ngay nội dung mới → Dashboard cập nhật `Impression/Click/CTR`, Traffic giờ/ngày, `New vs Returning` (2 tầng) → xuất Lead đã mask. Hạng mục `#6–#8` có Schema + API contract nhưng **chưa** dựng UI đầy đủ.
+**CP3 (Lab) — vòng lặp khép kín:** Admin *(trên nền `admin-ui/` và Auth/RBAC đã dựng từ `CP2-0`)* sửa Campaign → khách kết nối AP22 thấy ngay nội dung mới → Dashboard cập nhật `Impression/Click/CTR`, Traffic giờ/ngày, `New vs Returning` (2 tầng) → xuất Lead đã mask. Hạng mục `#6–#8` có Schema + API contract nhưng **chưa** dựng UI đầy đủ.
 
 **CP-ADV:** Định nghĩa khi vào giai đoạn (đánh giá lại sau CP3 và Pilot).
 

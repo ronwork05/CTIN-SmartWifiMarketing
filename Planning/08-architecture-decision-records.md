@@ -24,6 +24,7 @@
 | [ADR-010](#adr-010) | Canonical Domain Model thống nhất từ đầu | `B4` | Accepted | 2026-12-16 |
 | [ADR-011](#adr-011) | Tech Stack Chính thức — Stack Option 1 | `A5` | Accepted | 2026-12-16 |
 | [ADR-012](#adr-012) | SSR siêu nhẹ cho Captive Portal vs SPA/Next.js cho Admin | `A5` | Accepted | 2026-12-16 |
+| [ADR-013](#adr-013) | Kéo Dashboard quản trị AP (NMS) & khung `admin-ui/` lên đầu Checkpoint 2 (`CP2-0`) | `Grill-Me CP2` | Proposed | 2026-12-30 |
 
 ---
 
@@ -146,3 +147,21 @@
 - **Decision:** **(A)**. Portal ≤ `150 KB` tải đầu, JS tối thiểu, CSP chặt; Admin dùng Next.js (không chạy trong CNA).
 - **Consequences:** (+) `3/3` OS ổn định, nhanh. (−) Hai cách render; đồng bộ design token giữa Portal và Admin.
 - **Cross-refs:** [02](./02-system-architecture.md) NFR-10, [03](./03-system-design-document.md) §1.
+
+<a id="adr-013"></a>
+## ADR-013 — Kéo Dashboard quản trị AP (NMS) & khung `admin-ui/` lên đầu Checkpoint 2 (`CP2-0`)
+
+- **Status:** Proposed *(chờ PO ký duyệt)* · **Date:** 2026-12-30
+- **Context:** Theo kế hoạch gốc (`ADR-008..012`), toàn bộ `admin-ui/` và bảng `users/roles/memberships` (`m003_cp3_admin_analytics`) được dời sang CP3. Tuy nhiên, ngay ở đầu CP2, việc quản lý danh mục Location/AP, theo dõi trạng thái quan sát RADIUS trung thực, kiểm soát Capability Matrix (AP22 Tier 2 `UNSUPPORTED`) và thay đổi `redirect_after_connect` từ xa an toàn (có audit + nhắc Snapshot `S1`/`S4`) giúp giảm thao tác DB/thủ công khi kiểm thử `CP2-a/2b` trên AP22 thật.
+- **Options:** (A) Kéo module NMS gọn & khung `admin-ui/` lên đầu CP2 (`CP2-0`, tách migration `m002_cp2_auth_rbac`, loại bỏ toàn bộ biểu đồ Analytics/KPI & CMS builder của CP3); (B) Giữ nguyên toàn bộ `admin-ui/` ở CP3; (C) Viết script/auth tạm thời ở CP2 rồi đập bỏ ở CP3.
+- **Decision:** **(A)** *(bổ sung trình tự thực thi, **không** thay thế/supersede `ADR-008..012`)* — chốt 8 quyết định từ phiên `Grill-Me` ngày `2026-12-30`:
+  1. (`Q1-A`) Chuỗi migration additive: `m001_cp1_foundation` → `m002_cp2_auth_rbac` (`users`, `roles`, `memberships`) → `m003_cp2_lead_consent` (`leads`, `lead_submissions`, `consent_evidences`) → `m004_cp3_admin_analytics` (`vouchers`, `integration_outbox`, materialized views).
+  2. (`Q2-Default`) Phiên Admin bằng cookie `HttpOnly + Secure + SameSite=Strict` + CSRF double-submit header + kiểm `auth_version` + Argon2id + login rate limit; RBAC tối thiểu (`nms.view`, `nms.manage`, `campaign.manage`, `audit.view`); MFA TOTP sau cờ `SWM_ADMIN_MFA_ENABLED` (tắt ở Lab CP2, bắt buộc trước `Test Small Size`).
+  3. (`Q3-Default`) Soft CRUD có `row_version` (`409 CONFLICT`), cấm xóa cứng; tách bạch `ap.health_state` (`UNKNOWN` trên AP22) + `ap.last_observed_at` với `network_sessions` (`lifecycle_state` vs `observation_state`, `SWM_SESSION_STALE_SECONDS=960`).
+  4. (`Q4-Default`) Sửa từ xa `redirect_after_connect` publish `campaign_revision` mới bất biến qua `cms`; tách 2 allowlist `https://`: `allowed_grant_hosts_json` (Auth Grant) vs `allowed_redirect_hosts` (Landing).
+  5. (`Q5-Default`) Modal nhắc Snapshot `S1`/`S4` + `snapshot_ref` (tùy chọn) ghi `audit_logs.detail`; khóa/ẩn nút Tier 2 theo `capability_profile_json` (`0` vendor branching) kèm drawer Runbook.
+  6. (`Q6-Default`) Tách kênh Nginx Admin (`admin.conf.template`, ngoài Walled Garden AP22) + IP allowlist (`allow <admin-lan-cidr>; deny <ap22-mgmt-ip>; deny all;`) + UFW để cô lập hoàn toàn khỏi Guest SSID trong chế độ `A-LAB-01` (`AP-NAT + Restricted`).
+  7. (`Q7-Default`) Container `admin-ui/` dùng `Node 22 LTS` + `npm` + Next.js `output: 'standalone'` (`512m` RAM, `swm_internal` only, `TZ=Etc/UTC`) kèm CI tĩnh (`eslint`, `tsc --noEmit`, `next build`, quét `INV-5`).
+  8. (`Q8-Default`) Tổ chức CP2 thành `CP2-0 → CP2-a → CP2-b`; giữ nguyên `TC-CP2-01..10`, bổ sung `TC-CP2-11..13` tại [06](./06-lab-test-matrix-and-acceptance.md).
+- **Consequences:** (+) Có sẵn nền `admin-ui/` + Auth/RBAC sạch để CP3 tập trung Analytics/Lead/Campaign; bảo toàn 100% `INV-1..5`; không tạo nợ kỹ thuật auth tạm. (−) Tăng phạm vi kiểm thử đầu CP2 (thêm 3 ca `TC-CP2-11..13` và 1 container `admin-ui` trên Lab VM).
+- **Cross-refs:** [01](./01-enterprise-architecture-and-roadmap.md) §4, [02](./02-system-architecture.md) §3–4, [03](./03-system-design-document.md) §1/§3.0/§5.2/§6, [05](./05-data-and-analytics-model.md) §1/§2.2/§2.8, [06](./06-lab-test-matrix-and-acceptance.md) §3/§6.2, [07](./07-snapshot-rollback-and-recovery-strategy.md) §2.1, [cp2-execution-plan.md](./checkpoints/cp2-execution-plan.md).

@@ -52,7 +52,7 @@
 | **TBD-03** | Latency/SLA/RPO/RTO | Đề xuất trong `02` §6 và `07` §5; chính thức sau đo thực tế | Đề xuất |
 | **TBD-04** | Auth/OTP provider & domain/TLS | Domain/TLS Lab: `A-LAB-03/04`; OTP/Zalo: CP-ADV | Một phần |
 | **TBD-05** | Consent/retention/legal | Thiết kế kỹ thuật ở `05` §4; **rà soát pháp lý** trước Small Size | Chờ pháp lý |
-| **TBD-06** | Ưu tiên phase / role matrix / quota / rate limit | Phase = Checkpoint (`01` §4); RBAC cơ bản CP3; rate limit ở `03` §6 | Một phần |
+| **TBD-06** | Ưu tiên phase / role matrix / quota / rate limit | Phase = Checkpoint (`01` §4); RBAC cơ bản kích hoạt từ `CP2-0` (`m002_cp2_auth_rbac`), mở rộng đủ vai trò ở `CP3`; rate limit ở `03` §6 | Một phần |
 | **TBD-07** | SDK runtime/signing/sandbox/schema vật lý | Schema vật lý: `05`; Adapter in-process (Python); signing/sandbox: CP-ADV | Một phần |
 
 > Ghi chú đối chiếu: [WMP_SRS_v1.0](./docs/WMP_SRS_v1.0/WMP_SRS_v1.0_Structure_and_Summary.md) vẫn ở trạng thái *Draft for review*; bộ Planning này **không** coi nó là bất biến và chỉ kế thừa các nguyên tắc đã được xác nhận lại (Fail-Closed, Capability Truth, Consent tách mục đích, UTC, không đồng nhất MAC với con người).
@@ -70,7 +70,7 @@ PO chỉ cho phép sang **Test Small Size** khi **tất cả** mục dưới đ�
 | 3 | Rà soát pháp lý PII/Consent hoàn tất; văn bản điều khoản được duyệt | `TBD-05`, `R-04` | ☐ |
 | 4 | Chính sách retention & quy trình DSR/rút consent đã định nghĩa | `05` §4 | ☐ |
 | 5 | Backup tự động + drill restore thành công; RPO/RTO chốt | `07` §5 | ☐ |
-| 6 | Hạ tầng Small Size sẵn sàng (VM/server, TLS hợp lệ, DNS thật, ACL đã duyệt) | `A-LAB-01..06` | ☐ |
+| 6 | Hạ tầng Small Size sẵn sàng (VM/server, TLS hợp lệ, DNS thật, ACL đã duyệt, kênh Admin HTTPS riêng & bật bắt buộc MFA quản trị `SWM_ADMIN_MFA_ENABLED=true`) | `A-LAB-01..06`, `03` §6 | ☐ |
 | 7 | Kiểm thử tải cơ bản đạt NFR (p95, CCU dự kiến) | `02` §6 | ☐ |
 | 8 | Thông báo tới khách hàng cửa hàng/biển báo thu thập dữ liệu đã chuẩn bị | `R-04` | ☐ |
 | 9 | Kế hoạch dự phòng nhân sự/vận hành 24/7 cho Pilot | `R-10` | ☐ |

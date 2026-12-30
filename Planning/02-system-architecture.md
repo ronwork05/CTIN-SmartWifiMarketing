@@ -87,7 +87,7 @@ flowchart TB
 | **Delivery** | Portal Runtime: nhận redirect, tạo `portal_attempts`, render, nhận quyết định, trả Grant Action | `portal_attempts`, `network_sessions` (tạo `PENDING`) | CP1–CP2 |
 | **CMS** | Campaign, revision, Resolver, Template Engine, KPI target | `campaigns`, `campaign_revisions`, `vouchers` | CP1 (default) → CP3 |
 | **RADIUS/AAA** | Auth/Accounting theo RFC 2865/2866; `FreeRADIUS` + `rlm_sql` | `accounting_events` (+ bảng `radacct` của FreeRADIUS) | CP1 |
-| **NMS** | Tenant, Location, AP inventory, Capability profile | `tenants`, `locations`, `access_points`, `users`, `roles`, `memberships` | CP1 → CP3 |
+| **NMS** | Tenant, Location, AP inventory, Capability profile | `tenants`, `locations`, `access_points`, `users`, `roles`, `memberships` | CP1 → CP2 (`CP2-0` NMS Dashboard) → CP3 |
 | **Lead & Consent** | Lead, submission, bằng chứng consent, DSR/retention | `leads`, `lead_submissions`, `consent_evidences` | CP2 |
 | **Analytics** | Ingest/dedupe sự kiện phi-PII, tổng hợp KPI | `analytics_events` | CP1 (ghi) → CP3 (báo cáo) |
 | **Integration Hooks** | Webhook, Outbox, Export | `integration_outbox`, `audit_logs` (export) | CP3 (schema-ready) |
@@ -152,6 +152,7 @@ flowchart TB
 - **1 Tenant, 1 Location, 1 AP22, 1 Default Campaign** (nạp seed giả lập).
 - **2 SSID / 1 Guest VLAN**: một SSID cho `SWM-DemoBasic`, một cho `SWM-DemoAdvanced`.
 - **TLS:** Local Lab Root CA cài lên 3 OS test (Let's Encrypt DNS-01 là tùy chọn). Giá trị thật (`<lab-ip>`, `<guest-vlan-id>`, `<portal-domain>`) **chỉ** lưu ngoài repo; xem [09](./09-risks-assumptions-and-open-items.md) `A-LAB-*`.
+- **Admin UI (`admin-ui/`, khởi tạo từ `CP2-0`):** Chạy trên kênh HTTPS quản trị tách biệt (`<admin-domain>:443` hoặc `<lab-ip>:8443`, **không** thêm vào `Allowed Domains` của AP22), bảo vệ bằng Nginx IP allowlist (`allow <admin-lan-cidr>; deny <ap22-mgmt-ip>; deny all;`) và quy tắc UFW chặn lưu lượng từ Guest SSID/`<ap22-mgmt-ip>` ngay cả trong chế độ `A-LAB-01` (`AP-NAT + Restricted`).
 
 ### 4.2. Giai đoạn `Test Small Size` — 1 cửa hàng thật
 

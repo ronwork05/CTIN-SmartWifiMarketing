@@ -28,7 +28,7 @@
 
 ### 2.1. Khi nào bắt buộc tạo
 1. Trước **mọi** thay đổi cấu hình mạng AP22/VLAN/ACL/RADIUS.
-2. Trước khi chạy migration Alembic mới (`m001`→`m002`→`m003`).
+2. Trước khi chạy migration Alembic mới (`m001`→`m002`→`m003`→`m004`).
 3. Trước khi bắt đầu **mỗi Checkpoint** và **sau** khi PO ký nghiệm thu Checkpoint (tạo *Golden* của mốc).
 4. Trước khi nâng cấp firmware AP22, Docker/OS/FreeRADIUS/PostgreSQL.
 

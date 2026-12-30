@@ -4,46 +4,40 @@
 
 ## Metadata
 
-- **Task ID:** `REPO-STD-001`
-- **Title:** Standardize repository structure against `Repo-Template` (`stack/lab-infra`)
-- **Status:** `done` (`idle` | `in_progress` | `blocked` | `done`)
-- **Branch:** `chore/repo-structure-standardization`
-- **Owner:** Repository Governance / PO Review
+- **Task ID:** `CP2-PLAN-001`
+- **Title:** Chốt thiết kế kéo Dashboard AP (NMS) lên đầu CP2 & đồng bộ tài liệu SSOT
+- **Status:** `in_progress` (`idle` | `in_progress` | `blocked` | `done`)
+- **Branch:** `feat/cp2-nms-and-portal` *(đang dừng tại cổng PO Sign-off Gate trước khi triển khai Batch 1)*
+- **Owner:** Principal Solutions Architect / PO Review
 - **Updated:** `2026-12-30`
 
 ## Objective
 
-- Align `CTIN-SmartWifiMarketing` governance, AI operational layer (`_ai/`), `Planning/` layout, and hybrid Tier 1+2 hygiene/CI tooling with `Repo-Template` (`stack/lab-infra`) while keeping zero changes to `backend/`, `tests/`, and `infra/`.
+- Đưa hạng mục **Dashboard quản trị AP (NMS + khung `admin-ui/`)** từ CP3 lên đầu CP2 (`CP2-0 → CP2-a → CP2-b`), đồng bộ nhất quán vào `Planning/` và `_ai/live/` theo 8 quyết định PO (`Q1-A`, `Q2..Q8-Default`), bảo toàn 5 bất biến (`INV-1..5`).
 
 ## Scope & Non-Goals
 
-- **In scope:** `_ai/`, `AGENTS.md`, `.github/copilot-instructions.md`, `.github/PULL_REQUEST_TEMPLATE.md`, 2 added Core skills, `Planning/00-index.md`, `Planning/00-workflow-guide.md`, `Planning/checkpoints/`, hybrid linter/CI configs, `Makefile`, `CHANGELOG.md`, `README.md`.
-- **Out of scope:** `backend/**`, `tests/**`, `infra/**`, Google Drive sync, `_templates/`, `git merge`/`tag`/`push`.
+- **In scope:** Tài liệu `.md` trong `Planning/` (bao gồm `Planning/checkpoints/cp2-execution-plan.md`), `_ai/live/`, và `_ai/archive/2026-12-30-repo-std-001.md`.
+- **Out of scope:** `backend/**`, `frontend/**`, `admin-ui/**`, `infra/**`, `tests/**`, `migrations/**`, `git commit`/`push`/`merge`/`tag`/tạo nhánh.
 
 ## Checklist
 
-- [x] Add `_ai/` live layer, `.github/` templates, updated `AGENTS.md`, and 2 Core skills (`Q4-C`, `Q6-A`).
-- [x] Reorganize `Planning/00-index.md`, `Planning/00-workflow-guide.md`, and `Planning/checkpoints/` (`Q2-B`, `Q5-A+C`).
-- [x] Merge hybrid linters, CI checks, `Makefile`, and `CHANGELOG.md` (`Q3-A`).
-- [x] Update `README.md` and run full verification suite.
-- [x] Update `_ai/live/handoff.md` (`<60` lines) and stop at PO Sign-off Gate.
+- [x] Lưu trữ task hoàn tất `REPO-STD-001` vào `_ai/archive/2026-12-30-repo-std-001.md`.
+- [x] Pha 1 — Phỏng vấn `Grill-Me` (`Q1..Q8`) và nhận xác nhận từ PO (`Q1-A`, `Q2..Q8-Default`).
+- [x] Pha 2 — Tạo [cp2-execution-plan.md](../../Planning/checkpoints/cp2-execution-plan.md) và đồng bộ `Planning/00-index.md`, `01`, `02`, `03`, `05`, `06`, `07`, `08` (`ADR-013` *Proposed*), `09`.
+- [x] Cập nhật `_ai/live/active-task.md` và `_ai/live/handoff.md` (`<60` dòng).
+- [ ] PO rà soát & ký duyệt `cp2-execution-plan.md` + `ADR-013` trước khi mở nhánh triển khai `CP2-0`.
 
 ## Verification Commands
 
 ```bash
-git diff --stat main..HEAD
-python infra/scripts/check_zero_vendor_branching.py backend/src/swm --format text
-python infra/scripts/check_redaction.py . --exclude "tests/*" --exclude "Planning/docs/*" --format text
-ruff check --config backend/pyproject.toml backend/src backend/alembic infra/scripts tests
-mypy --config-file backend/pyproject.toml backend/src/swm backend/alembic infra/scripts tests
-pytest -c backend/pyproject.toml tests/unit tests/contract tests/integration/test_portal_flow_fail_closed.py tests/integration/test_capability_truth_and_static_checks.py
-docker compose -f infra/docker-compose.yml config -q
-yamllint -c .yamllint.yml .
 markdownlint-cli2 "**/*.md"
+python infra/scripts/check_redaction.py . --exclude "tests/*" --exclude "Planning/docs/*" --format text
+git status --short
 ```
 
 ## References
 
 - SSOT Index: [Planning/00-index.md](../../Planning/00-index.md)
-- AI Rules: [_ai/live/rules.md](./rules.md)
-- CP1 Acceptance Packet: [cp1-acceptance-packet.md](../../Planning/checkpoints/cp1-acceptance-packet.md)
+- CP2 Plan (Draft): [cp2-execution-plan.md](../../Planning/checkpoints/cp2-execution-plan.md)
+- ADR-013 (Proposed): [08-architecture-decision-records.md](../../Planning/08-architecture-decision-records.md)
