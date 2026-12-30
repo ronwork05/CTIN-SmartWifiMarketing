@@ -60,7 +60,7 @@ flowchart LR
 
 ### Kỷ luật nhánh Git & Cổng dừng PO
 
-- Nhánh `main` là baseline ổn định đã qua PO Sign-off (ví dụ tag `v0.1.0-cp1` tại `dd6a210`).
+- Nhánh `main` là baseline ổn định đã qua PO Sign-off (ví dụ tag `v0.1.0-cp1` tại `3336d07`).
 - Mọi thay đổi mã nguồn, cấu hình hoặc tài liệu phải thực hiện trên nhánh riêng (`feat/*`, `fix/*`, `chore/*`, `ci/*`) tách từ `main`.
 - **CI không thay thế Hardware Gate:** Kết quả xanh trên GitHub Actions không bao giờ thay thế AP22 `3/3` OS (`iOS`, `Android`, `Windows`), đối soát `UTC ±5s`, rollback drill (`< 15 phút` RTO), hoặc chữ ký PO tại [06-lab-test-matrix-and-acceptance.md](./06-lab-test-matrix-and-acceptance.md) §6.
 - Mọi thao tác `git merge` vào `main`, `git tag`, `git push`, thay đổi ADR hoặc phạm vi đều **phải có xác nhận tường minh từ PO**.

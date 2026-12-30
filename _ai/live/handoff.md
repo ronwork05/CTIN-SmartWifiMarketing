@@ -3,7 +3,7 @@
 > Evergreen file — **overwrite in place** at the end of every session (strictly `<60` lines). Do not duplicate architecture or ADR text here; link to `Planning/`.
 
 - **Last Updated:** `2026-12-30`
-- **Branch:** `chore/repo-structure-standardization` (branched from `main` at `4b33efb`, post-`v0.1.0-cp1` `dd6a210`)
+- **Branch:** `main` (`3336d07`, PR #19 merged; tag `v0.1.0-cp1` updated to `3336d07`)
 - **Active Task:** [active-task.md](./active-task.md) (`done`)
 - **SSOT Index:** [00-index.md](../../Planning/00-index.md)
 

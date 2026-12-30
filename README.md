@@ -1,6 +1,6 @@
 # CTIN Smart WiFi Marketing (SWM)
 
-Nền tảng **CTIN Smart WiFi Marketing (SWM)** — khởi tạo lại từ đầu (**Clean-Slate Rebuild / First-Principles Reset**, `Active Baseline v2.0`, ngày `2026-12-16`). **Checkpoint 1 (CP1 — Hardware-First & Multi-Vendor Foundation) đã hoàn tất (`27/27` task `Done`, `12/12` TC PASS trên AP22 thật), được PO ký duyệt ngày `2026-12-24`**, đã merge vào `main`, gắn tag `v0.1.0-cp1` (`2026-12-29`, sau gói CI & post-CP1 hygiene tại `dd6a210`) và sẵn sàng mở khóa **Checkpoint 2 (CP2)**.
+Nền tảng **CTIN Smart WiFi Marketing (SWM)** — khởi tạo lại từ đầu (**Clean-Slate Rebuild / First-Principles Reset**, `Active Baseline v2.0`, ngày `2026-12-16`). **Checkpoint 1 (CP1 — Hardware-First & Multi-Vendor Foundation) đã hoàn tất (`27/27` task `Done`, `12/12` TC PASS trên AP22 thật), được PO ký duyệt ngày `2026-12-24`**, đã merge vào `main`, gắn tag `v0.1.0-cp1` (`2026-12-30`, tại `3336d07` sau gói post-CP1 hygiene & chuẩn hóa cấu trúc PR #19) và sẵn sàng mở khóa **Checkpoint 2 (CP2)**.
 
 ---
 

@@ -23,9 +23,9 @@ Tài liệu này ghi nhận mọi thay đổi đáng chú ý của **CTIN Smart 
 
 - Không chỉnh sửa bất kỳ mã nguồn chính hay cấu hình runtime nào trong `backend/`, `tests/` và `infra/`.
 
-## [0.1.0-cp1] - 2026-12-29
+## [0.1.0-cp1] - 2026-12-30
 
 ### Hoàn tất Checkpoint 1 (Hardware-First & Multi-Vendor Foundation)
 
 - Hoàn tất `27/27` task CP1 và `12/12` test case phần cứng thật trên `HPE Instant On AP22` (`3/3` OS: `iOS`, `Android`, `Windows`), **PO ký duyệt ngày `2026-12-24`**.
-- Hoàn tất gói CI và post-CP1 hygiene (`dd6a210`, PR #18), gắn tag phát hành `v0.1.0-cp1` và đồng bộ tiền tố SSID lab (`4b33efb`).
+- Hoàn tất gói CI và post-CP1 hygiene (`dd6a210`, PR #18), đồng bộ tiền tố SSID lab (`4b33efb`), chuẩn hóa cấu trúc kho mã nguồn (PR #19, `3336d07`) và cập nhật tag phát hành `v0.1.0-cp1` trỏ tới `3336d07` (`2026-12-30`).

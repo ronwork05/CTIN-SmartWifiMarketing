@@ -9,7 +9,7 @@
 | **Mốc đích** | **Checkpoint 1 (CP1)** — *Hardware-First & Multi-Vendor Foundation* (`B1` / `ADR-007`) |
 | **Cổng dừng & Phê duyệt** | **PO / Researcher** — Reviewer duy nhất ([Planning/00-index.md](../00-index.md) §4.3, [06](../06-lab-test-matrix-and-acceptance.md) §6.1) |
 
-> **Progress Summary:** `Tổng số task: 27` | `Done: 27` | `In Progress: 0` | `Todo: 0` | `Trạng thái: HOÀN TẤT CP1 — PO ĐÃ KÝ DUYỆT (2026-12-24, Golden = Y, đã mở khóa CP2; đã gắn tag v0.1.0-cp1 ngày 2026-12-29 tại dd6a210)`
+> **Progress Summary:** `Tổng số task: 27` | `Done: 27` | `In Progress: 0` | `Todo: 0` | `Trạng thái: HOÀN TẤT CP1 — PO ĐÃ KÝ DUYỆT (2026-12-24, Golden = Y, đã mở khóa CP2; đã gắn tag v0.1.0-cp1 tại 3336d07 ngày 2026-12-30)`
 
 > **Nguyên tắc vệ sinh bảo mật:** Tài liệu này chỉ sử dụng placeholder chuẩn (`<lab-ip>`, `<guest-vlan-id>`, `<portal-domain>`, `<ap22-mgmt-ip>`, `<core-uplink>`, `A8:BA:25:XX:XX:XX`, `09***123`). Tuyệt đối **không** ghi `.env`, mật khẩu, API key, shared secret RADIUS, token, khóa mã hóa, PII hay IP/MAC/VLAN/hostname/Serial nội bộ thật vào file này ([Planning/00-index.md](../00-index.md) §4.2, [06](../06-lab-test-matrix-and-acceptance.md) §5.2).
 
@@ -228,7 +228,7 @@ Theo [Planning/00-index.md](../00-index.md) §4.3, [01](../01-enterprise-archite
 
 ### 5.2. Hành động chỉ được thực hiện SAU KHI PO ký duyệt
 1. ☑ Ghi nhận kết quả và ký duyệt chính thức vào bảng §6.1 của [06-lab-test-matrix-and-acceptance.md](../06-lab-test-matrix-and-acceptance.md) (`2026-12-24`).
-2. ☑ Thực hiện `merge` nhánh phát triển CP1 vào `main` (`2026-12-24`) và gắn tag **`v0.1.0-cp1`** ngày `2026-12-29` tại `dd6a210` sau gói post-CP1 hygiene.
+2. ☑ Thực hiện `merge` nhánh phát triển CP1 vào `main` (`2026-12-24`) và gắn tag **`v0.1.0-cp1`** tại `3336d07` ngày `2026-12-30` sau gói post-CP1 hygiene & chuẩn hóa cấu trúc (PR #19).
 3. ☑ Gắn nhãn **Golden Snapshot CP1** (`Golden = Y`) cho bộ snapshot `S1..S4` đã tạo tại `CP1-26` ([07](../07-snapshot-rollback-and-recovery-strategy.md) §2.1).
 4. ☐ Mở khóa lập kế hoạch / triển khai **Checkpoint 2 (Nhịp 2a → 2b)**.
 
@@ -266,7 +266,7 @@ Theo [Planning/00-index.md](../00-index.md) §4.3, [01](../01-enterprise-archite
 | **CP1-24** | Đồng bộ kết quả thực nghiệm AP22 vào `Planning/04` §3 & cập nhật `Planning/09` | `ADAPTER` | P1 | Nhóm 8 | `Done` | `2026-12-24` | Đã đồng bộ [04-hardware-abstraction-and-adapter-spec.md](../04-hardware-abstraction-and-adapter-spec.md) §3.3 (`HTML_FORM_POST`, `Message-Authenticator`, `Session-Timeout=900`, `Start/Stop`, Private Network Mode/CoA `UNSUPPORTED`) và [09-risks-assumptions-and-open-items.md](../09-risks-assumptions-and-open-items.md) (`R-01` Android 16 CNA, `A-LAB-05/06` `Closed`), cập nhật `cp1-24-unknown-verification-checklist.md` (100% placeholder) |
 | **CP1-25** | Kiểm tra Redaction & Vệ sinh bảo mật 7/7 bước (`06` §5.2) trên repo & bằng chứng | `QA-OPS` | P0 | Nhóm 9 | `Done` | `2026-12-24` | Đã tạo `10` bản sao bằng chứng đã che sạch tại `evidence/cp1/redacted/` và chạy `check_redaction.py` trên `VM_Lab`: **`/scan/redacted` PASS (`11` files, `0` findings, `exit=0`)**; `Planning infra` (`48` files, `4` false-positive vô hại shell/placeholder); repo excluding `tests/` (`120` files, `0` bí mật/MAC/IP thật); ảnh chụp gốc lưu riêng ngoài Git (`0` file `.env`/ảnh trong Git). Báo cáo: `evidence/cp1/redaction-audit-report.md` |
 | **CP1-26** | Chụp Snapshot Pre-Sign-off `S1..S4`, checksum `SHA-256` & thử `pg_restore` DB tạm | `INFRA` | P0 | Nhóm 9 | `Done` | `2026-12-24` | Đã chụp bộ `S1..S4` lưu ngoài repo kèm `SHA256SUMS.txt`: `S1` (`20261224-0839Z-01`, `7` ảnh `1920x1080`, chỉ đọc, Shared Secret không lộ), `S2..S4` (`20261224-0838Z-01`), **`pg_restore=Y`** (`13` bảng, `alembic=m001_cp1_foundation`, đã DROP DB tạm `swm_restore_verify`). Đã nâng lên **`Golden = Y`** trong `Snapshot-Register-rehearsal.md` sau PO ký `2026-12-24` |
-| **CP1-27** | Lập Hồ sơ Nghiệm thu CP1 trình PO Sign-off Gate (`Planning/checkpoints/cp1-acceptance-packet.md`) | `QA-OPS` | P0 | Nhóm 9 | `Done` | `2026-12-24` | Đã hoàn thiện [cp1-acceptance-packet.md](./cp1-acceptance-packet.md) (100% placeholder): tổng hợp `12/12` TC PASS, `INV-1..5`, `CP1-16`, `reconcile_logs.py` (`0.0s`), `RB-01..03` (`10s/17s/16s`), Redaction 7/7, Golden `S1..S4` (`pg_restore=Y`, `Golden = Y`); **PO đã rà soát & ký duyệt tại `06 §6.1` ngày `2026-12-24`** (đã gắn tag `v0.1.0-cp1` ngày `2026-12-29` tại `dd6a210`) |
+| **CP1-27** | Lập Hồ sơ Nghiệm thu CP1 trình PO Sign-off Gate (`Planning/checkpoints/cp1-acceptance-packet.md`) | `QA-OPS` | P0 | Nhóm 9 | `Done` | `2026-12-24` | Đã hoàn thiện [cp1-acceptance-packet.md](./cp1-acceptance-packet.md) (100% placeholder): tổng hợp `12/12` TC PASS, `INV-1..5`, `CP1-16`, `reconcile_logs.py` (`0.0s`), `RB-01..03` (`10s/17s/16s`), Redaction 7/7, Golden `S1..S4` (`pg_restore=Y`, `Golden = Y`); **PO đã rà soát & ký duyệt tại `06 §6.1` ngày `2026-12-24`** (đã gắn tag `v0.1.0-cp1` tại `3336d07` ngày `2026-12-30`) |
 
 ---
 
