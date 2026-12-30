@@ -29,6 +29,7 @@ from swm.api.health import router as health_router
 from swm.api.internal_aaa import router as internal_aaa_router
 from swm.api.middleware import PortalRateLimitMiddleware, RequestContextAndSecurityMiddleware
 from swm.api.portal import router as portal_router
+from swm.api.v1.auth import router as auth_router
 from swm.config import Settings, get_settings
 from swm.core.logging import configure_logging
 from swm.db.session import create_async_engine_from_settings, create_session_factory
@@ -118,6 +119,7 @@ def create_app(
     app.include_router(health_router)
     app.include_router(portal_router)
     app.include_router(internal_aaa_router)
+    app.include_router(auth_router)
 
     return app
 

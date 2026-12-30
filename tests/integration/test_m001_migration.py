@@ -96,7 +96,7 @@ def _offline_sql(direction: str) -> str:
     cfg = _alembic_config()
     cfg.output_buffer = buffer
     if direction == "upgrade":
-        command.upgrade(cfg, "head", sql=True)
+        command.upgrade(cfg, "m001_cp1_foundation", sql=True)
     else:
         command.downgrade(cfg, "m001_cp1_foundation:base", sql=True)
     return buffer.getvalue()
@@ -117,8 +117,8 @@ def downgrade_sql() -> str:
 # ---------------------------------------------------------------------------
 
 
-def test_metadata_has_exactly_the_ten_cp1_tables_and_no_poc_names() -> None:
-    assert set(Base.metadata.tables) == CP1_TABLES
+def test_metadata_has_all_ten_cp1_tables_and_no_poc_names() -> None:
+    assert CP1_TABLES.issubset(set(Base.metadata.tables))
     assert not set(LEGACY_POC_TABLES) & set(Base.metadata.tables)
     migration_source = MIGRATION_FILE.read_text(encoding="utf-8")
     for legacy in LEGACY_POC_TABLES:
@@ -189,6 +189,8 @@ def _compiled_ddl_names() -> tuple[set[str], set[str]]:
     constraint_names: set[str] = set()
     index_names: set[str] = set()
     for table in Base.metadata.sorted_tables:
+        if table.name not in CP1_TABLES:
+            continue
         ddl = str(CreateTable(table).compile(dialect=dialect))
         constraint_names.update(re.findall(r"CONSTRAINT (\w+)", ddl))
         for index in table.indexes:
@@ -426,7 +428,7 @@ def _run_live[T](coro_factory: Callable[[Db], Awaitable[T]], *, migrate_first: b
                 await conn.execute(text("CREATE SCHEMA public"))
             db = Db(engine)
             if migrate_first:
-                await db.migrate("upgrade", "head")
+                await db.migrate("upgrade", "m001_cp1_foundation")
             return await coro_factory(db)
         finally:
             await engine.dispose()
@@ -501,7 +503,7 @@ def test_live_upgrade_downgrade_upgrade_cycle() -> None:
         assert await _user_tables(db) == set()
         assert await _functions(db) == set()
         assert await db.scalar("SELECT count(*) FROM alembic_version") == 0
-        await db.migrate("upgrade", "head")
+        await db.migrate("upgrade", "m001_cp1_foundation")
         await assert_upgraded()
         assert await db.scalar("SELECT count(*) FROM tenants") == 1
 
@@ -867,7 +869,7 @@ def test_live_cross_tenant_fks_tenant_code_immutability_and_radius_reader() -> N
             "CREATE ROLE swm_radius_reader NOLOGIN; "
             "END IF; END $$"
         )
-        await db.migrate("upgrade", "head")
+        await db.migrate("upgrade", "m001_cp1_foundation")
 
         # 1. tenants.tenant_code is immutable (05 §2.1)
         await db.fails(
