@@ -47,6 +47,7 @@ logs/
 node_modules/
 .next/
 out/
+*.tsbuildinfo
 
 # Local sync & editor artifacts
 .tmp.driveupload/

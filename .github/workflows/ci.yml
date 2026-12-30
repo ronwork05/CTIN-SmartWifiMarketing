@@ -38,6 +38,7 @@ jobs:
       python: ${{ steps.filter.outputs.python }}
       infra: ${{ steps.filter.outputs.infra }}
       containers: ${{ steps.filter.outputs.containers }}
+      admin_ui: ${{ steps.filter.outputs.admin_ui }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -58,6 +59,7 @@ jobs:
               - 'backend/Dockerfile'
               - 'backend/pyproject.toml'
               - 'backend/alembic.ini'
+              - 'admin-ui/Dockerfile'
               - '.yamllint.yml'
               - '.github/workflows/ci.yml'
               - '.gitattributes'
@@ -67,6 +69,12 @@ jobs:
               - 'backend/Dockerfile'
               - 'backend/pyproject.toml'
               - 'backend/alembic.ini'
+              - 'admin-ui/Dockerfile'
+              - 'admin-ui/package.json'
+              - 'admin-ui/package-lock.json'
+              - '.github/workflows/ci.yml'
+            admin_ui:
+              - 'admin-ui/**'
               - '.github/workflows/ci.yml'
 
   security-and-invariants:
@@ -81,10 +89,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Block tracked .env, TLS key/cert, and _ai/sandbox scratch files
         run: |
@@ -118,8 +126,16 @@ jobs:
       - name: Check zero vendor branching outside adapters/ (INV-5 / TC-CP1-11)
         run: python infra/scripts/check_zero_vendor_branching.py backend/src/swm --format text
 
+      - name: Check zero vendor branching in admin-ui/src/ (INV-5 / CP2-02)
+        run: node admin-ui/scripts/check-zero-vendor-branching.mjs admin-ui/src --format text
+
       - name: Check redaction across repository (INV-4 / Planning/06 §5.2)
-        run: python infra/scripts/check_redaction.py . --exclude "tests/*" --exclude "Planning/docs/*" --format text
+        run: >-
+          python infra/scripts/check_redaction.py .
+          --exclude "tests/*"
+          --exclude "Planning/docs/*"
+          --exclude "admin-ui/package-lock.json"
+          --format text
 
       - name: Lint governed Markdown docs (markdownlint-cli2)
         run: npx --yes markdownlint-cli2@0.17.2 "**/*.md"
@@ -235,7 +251,7 @@ jobs:
 
       - name: Run live migration and portal integration tests (assert zero skipped)
         run: |
-          pytest -c backend/pyproject.toml tests/integration/test_m001_migration.py tests/integration/test_portal_flow_fail_closed.py -v --junitxml=pytest-db.xml
+          pytest -c backend/pyproject.toml tests/integration/test_m001_migration.py tests/unit/test_m002_auth_migration.py tests/integration/test_portal_flow_fail_closed.py -v --junitxml=pytest-db.xml
           python - <<'PY'
           import xml.etree.ElementTree as ET
           root = ET.parse("pytest-db.xml").getroot()
@@ -253,6 +269,46 @@ jobs:
 
       - name: Verify MockAdapter policy guard under SWM_ENV=ci
         run: pytest -c backend/pyproject.toml tests/integration/test_capability_truth_and_static_checks.py
+
+  admin-ui-quality:
+    name: Admin UI Lint, Typecheck, INV-5 & Standalone Build
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.admin_ui == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-ui
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: admin-ui/package-lock.json
+
+      - name: Install Admin UI dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: ESLint check
+        run: npm run lint
+
+      - name: TypeScript typecheck (tsc --noEmit)
+        run: npm run typecheck
+
+      - name: Check zero vendor branching in admin-ui/src/ (INV-5 AST)
+        run: npm run check:inv5
+
+      - name: Build Next.js standalone bundle
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          TZ: Etc/UTC
+        run: npm run build
+
+      - name: Verify standalone server artifact
+        run: test -f .next/standalone/server.js
 
   infra-hygiene:
     name: Infra Syntax, Yamllint, ShellCheck, Hadolint & Container Validation
@@ -316,12 +372,22 @@ jobs:
           dockerfile: infra/freeradius/Dockerfile
           failure-threshold: error
 
+      - name: Run Hadolint on Admin UI Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: admin-ui/Dockerfile
+          failure-threshold: error
+
       - name: Validate Docker Compose config
         run: docker compose -f infra/docker-compose.yml config -q
 
       - name: Build Backend image
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.containers == 'true'
         run: docker build -t swm-backend-ci backend
+
+      - name: Build Admin UI image
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.containers == 'true'
+        run: docker build -t swm-admin-ui-ci admin-ui
 
       - name: Build FreeRADIUS image (runs freeradius -XC)
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.containers == 'true'
@@ -342,10 +408,23 @@ jobs:
             -keyout "${tmp_dir}/certs/portal.key" \
             -out "${tmp_dir}/certs/portal.crt"
 
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
+            -subj "/CN=admin.lab.example" \
+            -keyout "${tmp_dir}/certs/admin.key" \
+            -out "${tmp_dir}/certs/admin.crt"
+
           PORTAL_DOMAIN="portal.lab.example" \
             envsubst '${PORTAL_DOMAIN}' \
             < infra/nginx/templates/portal.conf.template \
             > "${tmp_dir}/conf.d/portal.conf"
+
+          ADMIN_DOMAIN="admin.lab.example" \
+          ADMIN_HTTPS_PORT="8443" \
+          ADMIN_LAN_CIDR="192.0.2.0/24" \
+          AP22_MGMT_IP="192.0.2.10" \
+            envsubst '${ADMIN_DOMAIN}${ADMIN_HTTPS_PORT}${ADMIN_LAN_CIDR}${AP22_MGMT_IP}' \
+            < infra/nginx/templates/admin.conf.template \
+            > "${tmp_dir}/conf.d/admin.conf"
 
           docker run --rm \
             --add-host=backend:127.0.0.1 \
@@ -365,6 +444,7 @@ jobs:
       - python-quality
       - unit-contract-tests
       - db-integration
+      - admin-ui-quality
       - infra-hygiene
     runs-on: ubuntu-latest
     steps:
@@ -376,6 +456,7 @@ jobs:
           PYTHON_RESULT: ${{ needs.python-quality.result }}
           UNIT_RESULT: ${{ needs.unit-contract-tests.result }}
           DB_RESULT: ${{ needs.db-integration.result }}
+          ADMIN_UI_RESULT: ${{ needs.admin-ui-quality.result }}
           INFRA_RESULT: ${{ needs.infra-hygiene.result }}
         run: |
           set -euo pipefail
@@ -386,6 +467,7 @@ jobs:
             "python-quality=${PYTHON_RESULT}" \
             "unit-contract-tests=${UNIT_RESULT}" \
             "db-integration=${DB_RESULT}" \
+            "admin-ui-quality=${ADMIN_UI_RESULT}" \
             "infra-hygiene=${INFRA_RESULT}"; do
             name="${pair%%=*}"
             result="${pair#*=}"

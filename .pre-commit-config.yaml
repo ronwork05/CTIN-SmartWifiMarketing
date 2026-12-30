@@ -98,4 +98,4 @@ repos:
         entry: python infra/scripts/check_redaction.py
         pass_filenames: true
         types: [text]
-        exclude: ^(tests/|Planning/docs/)
+        exclude: ^(tests/|Planning/docs/|admin-ui/package-lock\.json$)
