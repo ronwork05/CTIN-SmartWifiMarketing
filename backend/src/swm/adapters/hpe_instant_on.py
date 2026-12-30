@@ -271,15 +271,27 @@ class HpeInstantOnAdapter(BaseVendorAdapter):
             user = ref
             password = ref
 
+        fields: dict[str, str] = {
+            "cmd": "authenticate",
+            "user": user,
+            "password": password,
+        }
+        if ctx.redirect_after_connect is not None:
+            redirect_url = ctx.redirect_after_connect
+            if (
+                not redirect_url.lower().startswith("https://")
+                or _CONTROL_CHAR_RE.search(redirect_url)
+                or _WHITESPACE_RE.search(redirect_url)
+                or contains_raw_mac(redirect_url)
+            ):
+                raise AdapterValidationError("Invalid redirect_after_connect URL.")
+            fields["url"] = redirect_url
+
         # Exact HTML_FORM_POST field names are verified live on AP22 during CP1-17.
         return GrantAction(
             method=GrantMethod.HTML_FORM_POST,
             target=target,
-            fields={
-                "cmd": "authenticate",
-                "user": user,
-                "password": password,
-            },
+            fields=fields,
             radius_expected=True,
         )
 

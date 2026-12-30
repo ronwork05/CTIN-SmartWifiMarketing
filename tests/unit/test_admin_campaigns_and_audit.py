@@ -527,3 +527,229 @@ def test_live_pg16_redirect_revision_and_audit_logs() -> None:
             await engine.dispose()
 
     asyncio.run(_run())
+
+
+def test_entry_context_validates_redirect_after_connect() -> None:
+    from pydantic import ValidationError as PydanticValidationError
+
+    from swm.adapters.base import EntryContext
+
+    ok = EntryContext(
+        vendor_code="hpe_instant_on",
+        ap_identifier="ap-test",
+        client_mac="02:00:00:00:00:01",
+        redirect_after_connect="https://example.com/cp2-09-live-test",
+    )
+    assert ok.redirect_after_connect == "https://example.com/cp2-09-live-test"
+
+    none_ctx = EntryContext(
+        vendor_code="hpe_instant_on",
+        ap_identifier="ap-test",
+        client_mac="02:00:00:00:00:01",
+        redirect_after_connect="   ",
+    )
+    assert none_ctx.redirect_after_connect is None
+
+    for bad_url in (
+        "http://example.com/insecure",
+        "https://192.0.2.10/ip-literal",
+        "https://user:pass@example.com/creds",
+        "https://example.com/has space",
+    ):
+        with pytest.raises(PydanticValidationError):
+            EntryContext(
+                vendor_code="hpe_instant_on",
+                ap_identifier="ap-test",
+                client_mac="02:00:00:00:00:01",
+                redirect_after_connect=bad_url,
+            )
+
+
+def test_hpe_adapter_emits_url_field_only_when_redirect_set() -> None:
+    from swm.adapters.base import EntryContext, validate_https_grant_url
+    from swm.adapters.hpe_instant_on import HpeInstantOnAdapter
+
+    adapter = HpeInstantOnAdapter(mac_hash_salt=TEST_MAC_PEPPER, mac_hash_key_version="v1")
+    target = validate_https_grant_url(
+        "https://captive-2022.aio.cloudauth.net/cgi-bin/login",
+        ["captive-2022.aio.cloudauth.net"],
+    )
+
+    ctx_without = EntryContext(
+        vendor_code="hpe_instant_on",
+        ap_identifier="ctin-lab-ap22-01",
+        client_mac="02:00:00:00:00:01",
+    )
+    action_without = adapter.build_grant_action(ctx_without, target, "att-1:tok-1")
+    assert "url" not in action_without.fields
+    assert action_without.fields["cmd"] == "authenticate"
+
+    ctx_with = EntryContext(
+        vendor_code="hpe_instant_on",
+        ap_identifier="ctin-lab-ap22-01",
+        client_mac="02:00:00:00:00:01",
+        redirect_after_connect="https://example.com/cp2-09-live-test",
+    )
+    action_with = adapter.build_grant_action(ctx_with, target, "att-1:tok-1")
+    assert action_with.fields["url"] == "https://example.com/cp2-09-live-test"
+
+
+def test_portal_decision_propagates_v2_redirect_into_grant_html() -> None:
+    from swm.core.crypto import hash_mac
+    from swm.modules.analytics.ingest import EventIngest
+    from swm.modules.analytics.repository import InMemoryAnalyticsEventRepository
+    from swm.modules.cms.models import CampaignCandidateRecord
+    from swm.modules.cms.resolver import CampaignResolver
+    from swm.modules.delivery import (
+        InMemoryDeliveryRepository,
+        PortalDecisionChoice,
+        PortalDecisionInput,
+        PortalService,
+    )
+    from swm.modules.nms.models import (
+        AccessPointRecord,
+        ApBindingBundle,
+        LocationRecord,
+        TenantRecord,
+    )
+    from swm.modules.nms.service import ApRegistry
+
+    settings = make_dev_settings(allow_mock_adapter=False)
+    registry = build_default_registry(settings)
+    ap_mac_raw = "02:aa:bb:cc:dd:ee"
+    ap_mac_hashed = hash_mac(ap_mac_raw, TEST_MAC_PEPPER, key_version="v1")
+
+    tenant_rec = TenantRecord(
+        tenant_id=SEED_TENANT_ID,
+        tenant_code="ctin-lab-tenant",
+        status=TenantStatus.ACTIVE,
+        timezone="Asia/Ho_Chi_Minh",
+        locale="vi-VN",
+        mac_hash_key_ref="env:SWM_MAC_HASH_PEPPER:v1",
+    )
+    location_rec = LocationRecord(
+        location_id=SEED_LOCATION_ID,
+        tenant_id=SEED_TENANT_ID,
+        parent_id=None,
+        location_code=SEED_LOCATION_CODE,
+        type=LocationType.SITE,
+        timezone="Asia/Ho_Chi_Minh",
+        status=LocationStatus.ACTIVE,
+    )
+    ap_rec = AccessPointRecord(
+        ap_id=SEED_AP22_ID,
+        tenant_id=SEED_TENANT_ID,
+        location_id=SEED_LOCATION_ID,
+        vendor_code=SEED_AP_VENDOR_CODE,
+        ap_identifier=SEED_AP_IDENTIFIER,
+        ap_mac_hash=ap_mac_hashed,
+        ssid_map=dict(SEED_SSID_MAP),
+        allowed_grant_hosts_json=list(SEED_ALLOWED_GRANT_HOSTS),
+        status=ApStatus.ACTIVE,
+    )
+
+    class _StaticApRepo:
+        async def find_by_vendor_and_identifier(
+            self, vendor_code: str, ap_identifier: str
+        ) -> list[ApBindingBundle]:
+            if vendor_code == SEED_AP_VENDOR_CODE and ap_identifier == SEED_AP_IDENTIFIER:
+                return [
+                    ApBindingBundle(
+                        tenant=tenant_rec,
+                        location=location_rec,
+                        access_point=ap_rec,
+                    )
+                ]
+            return []
+
+        async def get_location_ancestors(
+            self, tenant_id: uuid.UUID, location_id: uuid.UUID
+        ) -> list[LocationRecord]:
+            if tenant_id == SEED_TENANT_ID and location_id == SEED_LOCATION_ID:
+                return [location_rec]
+            return []
+
+    v2_redirect = "https://example.com/cp2-09-live-test"
+    v2_flow = dict(SEED_PORTAL_FLOW_CONFIG)
+    v2_flow["redirect_after_connect"] = v2_redirect
+
+    class _StaticCampaignRepo:
+        async def list_active_candidates(
+            self, tenant_id: uuid.UUID
+        ) -> list[CampaignCandidateRecord]:
+            assert tenant_id == SEED_TENANT_ID
+            return [
+                CampaignCandidateRecord(
+                    tenant_id=SEED_TENANT_ID,
+                    campaign_id=SEED_DEFAULT_CAMPAIGN_ID,
+                    campaign_name="Default Campaign",
+                    is_default=True,
+                    campaign_status=CampaignStatus.ACTIVE,
+                    revision_id=uuid.uuid4(),
+                    revision_no=2,
+                    revision_status=CampaignRevisionStatus.PUBLISHED,
+                    priority=0,
+                    activated_at=SEED_ACTIVATED_AT,
+                    portal_flow_config=v2_flow,
+                    policy_config=dict(SEED_POLICY_CONFIG),
+                    schedule_config=dict(SEED_SCHEDULE_CONFIG),
+                    target_scope_json=dict(SEED_TARGET_SCOPE),
+                )
+            ]
+
+    delivery_repo = InMemoryDeliveryRepository()
+    portal_service = PortalService(
+        repository=delivery_repo,
+        adapter_registry=registry,
+        ap_registry=ApRegistry(_StaticApRepo()),
+        campaign_resolver=CampaignResolver(_StaticCampaignRepo()),
+        event_ingest=EventIngest(InMemoryAnalyticsEventRepository(), clock=lambda: _NOW),
+        app_secret_key=TEST_CSRF_SECRET,
+        mac_hash_pepper=TEST_MAC_PEPPER,
+        mac_hash_key_version="v1",
+        clock=lambda: _NOW,
+    )
+
+    async def _run_portal() -> None:
+        entry = await portal_service.enter(
+            {
+                "cmd": "login",
+                "mac": "02:11:22:33:44:55",
+                "network": "#CTIN-Lab-DemoBasic",
+                "ip": "192.0.2.50",
+                "apmac": ap_mac_raw,
+                "site": SEED_AP_IDENTIFIER,
+                "post": "captive-2022.aio.cloudauth.net",
+                "url": "https://example.com/client-initial",
+            },
+            {},
+        )
+        decision = await portal_service.decide(
+            PortalDecisionInput(
+                attempt_id=entry.attempt_id,
+                attempt_token=entry.attempt_token,
+                csrf_token=entry.csrf_token,
+                decision=PortalDecisionChoice.ACCEPT,
+            )
+        )
+        assert decision.grant_action is not None
+        assert decision.grant_action.fields["url"] == v2_redirect
+
+    asyncio.run(_run_portal())
+
+    # Verify rendered /portal/decision HTML contains the hidden url input.
+    from swm.api.deps import create_portal_templates
+
+    templates = create_portal_templates()
+    tmpl = templates.env.get_template("cp1_grant_post.html")
+    rendered = tmpl.render(
+        attempt_id=str(uuid.uuid4()),
+        target={"url": "https://captive-2022.aio.cloudauth.net/cgi-bin/login"},
+        fields={
+            "cmd": "authenticate",
+            "user": "att-1",
+            "password": "tok-1",
+            "url": v2_redirect,
+        },
+    )
+    assert f'<input type="hidden" name="url" value="{v2_redirect}">' in rendered
