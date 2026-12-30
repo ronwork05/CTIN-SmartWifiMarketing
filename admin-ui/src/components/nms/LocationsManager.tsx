@@ -334,9 +334,21 @@ export function LocationsManager() {
     return LOCATION_TYPES.filter((t) => LOCATION_TYPE_RANK[t] >= minRank);
   }, [selectedParent]);
 
-  function openCreate(parent: LocationEntity | null) {
+  function closeFormModal() {
+    setFormOpen(false);
     setEditingLocation(null);
-    setForm(emptyForm(parent));
+    setFormError(null);
+    setFormConflict(null);
+  }
+
+  function openCreate(parent: LocationEntity | null) {
+    const createCandidates = allLocations.filter(
+      (loc) => loc.status !== "ARCHIVED" && LOCATION_TYPE_RANK[loc.type] < 3,
+    );
+    const initialParent =
+      parent ?? (!canCreateRoot ? (createCandidates[0] ?? null) : null);
+    setEditingLocation(null);
+    setForm(emptyForm(initialParent));
     setShowGeo(false);
     setFormError(null);
     setFormConflict(null);
@@ -457,7 +469,7 @@ export function LocationsManager() {
         });
       }
 
-      setFormOpen(false);
+      closeFormModal();
       await loadData();
     } catch (err) {
       if (isConflictError(err)) {
@@ -669,7 +681,7 @@ export function LocationsManager() {
         >
           <div
             className="fixed inset-0 bg-slate-900/50"
-            onClick={() => !saving && setFormOpen(false)}
+            onClick={() => !saving && closeFormModal()}
             aria-hidden="true"
           />
           <div className="relative z-10 w-full max-w-xl rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
@@ -689,7 +701,7 @@ export function LocationsManager() {
               </div>
               <button
                 type="button"
-                onClick={() => setFormOpen(false)}
+                onClick={() => closeFormModal()}
                 disabled={saving}
                 className="rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100"
               >
@@ -951,7 +963,7 @@ export function LocationsManager() {
               <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
                 <button
                   type="button"
-                  onClick={() => setFormOpen(false)}
+                  onClick={() => closeFormModal()}
                   disabled={saving}
                   className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
