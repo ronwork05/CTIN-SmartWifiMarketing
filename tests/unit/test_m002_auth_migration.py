@@ -358,12 +358,16 @@ def test_live_m002_cycle_and_triggers() -> None:
                     {"r": [SEED_ROLE_NMS_OPERATOR_ID], "m": SEED_LAB_ADMIN_MEMBERSHIP_ID},
                 )
 
-        # Assigning a non-existent role_id must fail
+        # Assigning a non-existent role_id must fail (retain tenant_admin so
+        # trg_memberships_protect_last_admin passes and trg_memberships_validate_roles fires)
         with pytest.raises(DBAPIError, match="role_id does not exist"):
             async with engine.begin() as conn:
                 await conn.execute(
                     text("UPDATE memberships SET role_ids = :r WHERE membership_id = :m"),
-                    {"r": [uuid.uuid4()], "m": SEED_LAB_ADMIN_MEMBERSHIP_ID},
+                    {
+                        "r": [SEED_ROLE_TENANT_ADMIN_ID, uuid.uuid4()],
+                        "m": SEED_LAB_ADMIN_MEMBERSHIP_ID,
+                    },
                 )
 
         # Clean downgrade -> m001 -> upgrade -> m002
