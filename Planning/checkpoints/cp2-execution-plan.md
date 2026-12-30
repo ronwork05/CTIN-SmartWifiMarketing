@@ -3,13 +3,13 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Mã tài liệu** | `SWM-PLN-CP2-EXEC` |
-| **Phiên bản** | `v1.0 — Draft (Chờ PO ký duyệt)` |
+| **Phiên bản** | `v1.1 — Approved (PO ký duyệt 2026-12-30; Pre-Batch Gate hoàn tất)` |
 | **Ngày lập** | `2026-12-30` |
 | **Nguồn baseline chuẩn** | [00-index.md](../00-index.md) · [01](../01-enterprise-architecture-and-roadmap.md) · [02](../02-system-architecture.md) · [03](../03-system-design-document.md) · [04](../04-hardware-abstraction-and-adapter-spec.md) · [05](../05-data-and-analytics-model.md) · [06](../06-lab-test-matrix-and-acceptance.md) · [07](../07-snapshot-rollback-and-recovery-strategy.md) · [08](../08-architecture-decision-records.md) · [09](../09-risks-assumptions-and-open-items.md) |
-| **Quyết định nền** | `B2` / `ADR-008`, `ADR-010..012`, **`ADR-013 (Proposed)`** |
+| **Quyết định nền** | `B2` / `ADR-008`, `ADR-010..012`, **`ADR-013 (Accepted — 2026-12-30)`** |
 | **Cổng dừng & Phê duyệt** | **PO / Researcher** — Reviewer duy nhất ([00-index.md](../00-index.md) §5.3, [06](../06-lab-test-matrix-and-acceptance.md) §6.2) |
 
-> **Progress Summary:** `Tổng số task: 18` | `Done: 0` | `In Progress: 0` | `Todo: 18` | `Trạng thái: DRAFT — Chờ PO ký duyệt kế hoạch CP2 & ADR-013 trước khi mở nhánh triển khai`
+> **Progress Summary:** `Tổng số task: 18` | `Done: 0` | `In Progress: 0` | `Todo: 18` | `Trạng thái: APPROVED (2026-12-30, ADR-013 Accepted) — Pre-Batch Gate hoàn tất; sẵn sàng mở Batch 1 (CP2-01..03) sau xác nhận của PO`
 >
 > **Nguyên tắc vệ sinh bảo mật:** Tài liệu này chỉ sử dụng placeholder chuẩn (`<lab-ip>`, `<ap22-mgmt-ip>`, `<portal-domain>`, `<admin-domain>`, `<admin-lan-cidr>`, `<guest-vlan-id>`, `A8:BA:25:XX:XX:XX`, `09***123`, `captive-2022.aio.cloudauth.net`, `https://example.com/demo-landing`). Tuyệt đối **không** ghi `.env`, mật khẩu, API key, shared secret RADIUS, token, khóa mã hóa, PII hay IP/MAC/VLAN/hostname/Serial nội bộ thật.
 
@@ -30,7 +30,7 @@ Checkpoint 2 được tổ chức thành **3 chặng nối tiếp**: **`CP2-0` (
 | **`Q5-Default`** | Snapshot modal & Runbook Tier 2 | Modal xác nhận có checkbox nhắc kiểm tra Snapshot `S1`/`S4` + ô nhập `snapshot_ref` (tùy chọn) ghi vào `audit_logs.detail` khi lưu thay đổi nhạy cảm. Khóa/ẩn toàn bộ nút Tier 2 hoàn toàn dựa trên `capability_profile_json` từ API (`0` dòng `if vendor === ...`), kèm ngăn kéo (drawer) Runbook thủ công ([07](../07-snapshot-rollback-and-recovery-strategy.md) §3.1). |
 | **`Q6-Default`** | Cô lập Edge `admin-ui` khỏi Guest SSID | Tách server block Nginx riêng (`infra/nginx/templates/admin.conf.template`) trên `ADMIN_DOMAIN` / `ADMIN_HTTPS_PORT` (không nằm trong `Allowed Domains` của AP22) + IP allowlist (`allow <admin-lan-cidr>; deny <ap22-mgmt-ip>; deny all;`) + UFW chặn lưu lượng từ `<ap22-mgmt-ip>`. Giữ nguyên `portal.conf.template` chỉ phục vụ `/portal*` (trả `404`/`403` cho `/admin*`, `/api/v1/*`). |
 | **`Q7-Default`** | Container `admin-ui/` & CI tĩnh | `Node 22 LTS` + `npm` + Next.js App Router + TypeScript + Tailwind CSS, chế độ `output: 'standalone'`, giới hạn `512m` RAM / `1.0` CPU, `TZ=Etc/UTC`, chỉ gắn mạng nội bộ `swm_internal` (không expose port trực tiếp ra host). Mở rộng CI: `eslint`, `tsc --noEmit`, `next build`, và quét `INV-5` trên `admin-ui/src/`. |
-| **`Q8-Default`** | Cấu trúc CP2, Test & ADR | Chia CP2 thành `CP2-0 → CP2-a → CP2-b`; giữ nguyên `TC-CP2-01..10`, bổ sung `TC-CP2-11..13` tại [06](../06-lab-test-matrix-and-acceptance.md) §3 & §6.2; cập nhật DoD CP2 tại [01](../01-enterprise-architecture-and-roadmap.md) §4.2; ghi nhận `ADR-013` trạng thái `Proposed` tại [08](../08-architecture-decision-records.md). |
+| **`Q8-Default`** | Cấu trúc CP2, Test & ADR | Chia CP2 thành `CP2-0 → CP2-a → CP2-b`; giữ nguyên `TC-CP2-01..10`, bổ sung `TC-CP2-11..13` tại [06](../06-lab-test-matrix-and-acceptance.md) §3 & §6.2; cập nhật DoD CP2 tại [01](../01-enterprise-architecture-and-roadmap.md) §4.2; ghi nhận `ADR-013` (đã nâng `Accepted` ngày `2026-12-30`) tại [08](../08-architecture-decision-records.md). |
 
 ### 1.2. Definition of Done (DoD — CP2)
 
@@ -48,6 +48,30 @@ Checkpoint 2 được tổ chức thành **3 chặng nối tiếp**: **`CP2-0` (
 ---
 
 ## 2. Đặc tả Chặng `CP2-0` — Dashboard Quản trị AP (NMS, 3 Đợt ngắn)
+
+### 2.0. Hợp đồng Giao tiếp Batch 1 đã khóa (Locked Interface Contract — `CP2-01..03`)
+
+Ba thông số giao tiếp dưới đây đã được **khóa** trước khi mở Batch 1 để `backend` (`CP2-01`), `admin-ui` (`CP2-02`) và `infra`/Nginx (`CP2-03`) khớp 100%, không mâu thuẫn:
+
+| Thông số | Đặc tả đã khóa | Ràng buộc Fail-Closed (`INV-2`, `INV-4`) |
+| :--- | :--- | :--- |
+| **1. Đường dẫn API Auth** | Same-origin qua Nginx Admin (`admin.conf.template` → `http://backend:8000`): `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | `portal.conf.template` (port `443`) giữ nguyên trả `404`/`403` cho `/api/v1/*` và `/admin*` |
+| **2. Cookie & CSRF Header** | Session cookie `swm_admin_session` (`HttpOnly; Secure; SameSite=Strict; Path=/`; host-only); CSRF cookie `swm_admin_csrf` (`HttpOnly=false; Secure; SameSite=Strict; Path=/`; host-only); Header `X-CSRF-Token` | So sánh hằng thời gian `hmac.compare_digest` giữa `X-CSRF-Token` và `swm_admin_csrf` kèm xác thực chữ ký gắn phiên; sai/thiếu trả `403 FORBIDDEN` |
+| **3. Port & Network `admin-ui`** | Container `admin-ui` (`output: 'standalone'`, non-root, `TZ=Etc/UTC`, `512m` RAM / `1.0` CPU) listen **`PORT=3000`**, gắn duy nhất **`swm_internal`**, không `ports:` ra host | Proxy qua Nginx `${NGINX_BIND_ADDRESS:-0.0.0.0}:${ADMIN_HTTPS_PORT:-8443}:8443` (`${ADMIN_DOMAIN}` ngoài Walled Garden AP22) + IP allowlist + UFW/`DOCKER-USER` |
+
+- **(1) Hợp đồng API Auth:**
+  - `POST /api/v1/auth/login`: Unauthenticated, JSON `{"email", "password"}` (MFA TOTP sau cờ `SWM_ADMIN_MFA_ENABLED=false` ở Lab CP2), rate-limited theo IP + email chuẩn hóa, lỗi chung `401 UNAUTHENTICATED` chống enumeration; thành công `200 OK` cấp cặp cookie `swm_admin_session` + `swm_admin_csrf` và trả hồ sơ phiên (`user_id`, `email`, `display_name`, `tenant_id`, `roles`, `permissions`, `location_scope`, `mfa_required`).
+  - `POST /api/v1/auth/logout`: Yêu cầu cookie `swm_admin_session` + header `X-CSRF-Token`; thu hồi phiên phía server (kiểm/tăng `auth_version` hoặc vô hiệu phiên), xóa cả 2 cookie (`Max-Age=0`), ghi `audit_logs`, trả `204 No Content`.
+  - `GET /api/v1/auth/me`: Yêu cầu cookie `swm_admin_session` (phương thức `GET` không cần `X-CSRF-Token`); xác thực chữ ký + `users.auth_version` + `memberships.auth_version` + `status=ACTIVE` phía server (bỏ qua mọi `tenant_id` từ client), trả `200 OK` bối cảnh phiên hiện hành hoặc `401`/`403`.
+- **(2) Hợp đồng Cookie & CSRF Double-Submit:**
+  - **`swm_admin_session`**: `HttpOnly=true`; `Secure=true` (bắt buộc ngoài `dev`/`ci`); `SameSite=Strict`; `Path=/`; **không đặt `Domain`** (host-only cookie, chống cookie tossing từ `<portal-domain>`); `Max-Age` = `SWM_ADMIN_SESSION_TTL_SECONDS` (mặc định `28800`s = 8h); giá trị ký bằng `SWM_APP_SECRET_KEY` gắn `(user_id, tenant_id, auth_version, exp, jti)`, không chứa PII/mật khẩu.
+  - **`swm_admin_csrf`**: `HttpOnly=false` (để `admin-ui` đọc và đính kèm header); `Secure=true` (bắt buộc ngoài `dev`/`ci`); `SameSite=Strict`; `Path=/`; **không đặt `Domain`**; `Max-Age` đồng bộ phiên; giá trị token `≥ 128-bit` ký HMAC gắn phiên bằng `SWM_CSRF_SECRET_KEY`.
+  - **`X-CSRF-Token`**: Bắt buộc trên mọi state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) tới `/api/v1/*` (trừ `POST /api/v1/auth/login`).
+- **(3) Hợp đồng Port, Network & Cô lập Edge `admin-ui`:**
+  - Healthcheck nội bộ `admin-ui`: `GET http://127.0.0.1:3000/api/health` (`200 OK`); server listen `HOSTNAME=0.0.0.0`, `PORT=3000`.
+  - Gọi API: Browser gọi relative same-origin `/api/v1/*`; Server-side calls (nếu dùng) gọi `INTERNAL_API_BASE_URL=http://backend:8000` qua `swm_internal`.
+  - Edge Nginx (`infra/nginx/templates/admin.conf.template`): Khai báo `listen 8443 ssl default_server; ssl_reject_handshake on;` và `server_name ${ADMIN_DOMAIN};`; cập nhật `NGINX_ENVSUBST_FILTER` trong `CP2-03` để thay `PORTAL_DOMAIN|ADMIN_DOMAIN|ADMIN_HTTPS_PORT|ADMIN_LAN_CIDR|AP22_MGMT_IP`; proxy `/api/v1/*` → `http://swm_backend` (`backend:8000`), `/` → `http://swm_admin_ui` (`admin-ui:3000`), chặn `/internal/*` (`403`).
+  - Tách biệt hoàn toàn khỏi Walled Garden AP22: `<admin-domain>` và cổng `8443/tcp` **tuyệt đối không** nằm trong `Allowed Domains` của AP22; bảo vệ 2 lớp bằng Nginx IP allowlist (`allow <admin-lan-cidr>; deny <ap22-mgmt-ip>; deny all;`) + UFW & `DOCKER-USER` chặn `<ap22-mgmt-ip>` và drop mặc định tới `8443/tcp`.
 
 ### 2.1. Đợt 1 — Khung `admin-ui/`, Auth/RBAC & Cô lập Edge
 
@@ -147,10 +171,63 @@ Checkpoint 2 được tổ chức thành **3 chặng nối tiếp**: **`CP2-0` (
 
 ## 5. Snapshot `S1..S4`, Rollback & Cổng dừng PO
 
+### 5.1. Checklist & Lệnh Pre-CP2 Golden Snapshot (`S1..S4`) trước `m002_cp2_auth_rbac`
+
+> **Điều kiện tiên quyết:** Không có phiên kiểm thử đang chạy; đồng hồ `Etc/UTC` (`date -u`); code ở nền `v0.1.0-cp1` (`3336d07`) / nhánh `feat/cp2-nms-and-portal`; DB đang ở `m001_cp1_foundation` (**chưa** chạy `m002_cp2_auth_rbac`). Toàn bộ file snapshot và `Snapshot Register` lưu **ngoài repo** tại `<lab-private-dir>/snapshots/pre-cp2/` (theo quy ước tên [07](../07-snapshot-rollback-and-recovery-strategy.md) §2.2; cấm commit hoặc ghi giá trị thật vào Git).
+
+| Asset | Tên bản ghi (UTC) | Nội dung bắt buộc chụp | Xác minh | Lưu trữ |
+| :---: | :--- | :--- | :--- | :--- |
+| **S1** | `swm-ap22-cp2-<YYYYMMDD>-<HHMM>Z-01` | Chụp màn hình Cloud Portal AP22: 2 SSID, Guest Portal `External`, RADIUS Server/Ports/Secret ref, `Allowed Domains` (xác nhận **chưa** có `<admin-domain>`), chế độ `AP-NAT + Restricted`, `Session-Timeout`; điền bảng template đã che + `sha256sum` | Đối chiếu thủ công (Tier 2 `UNSUPPORTED`) | `<lab-private-dir>/snapshots/pre-cp2/` |
+| **S2** | `swm-net-cp2-<YYYYMMDD>-<HHMM>Z-01` | Xuất `ufw status numbered`, `iptables -S DOCKER-USER`, sao lưu `/etc/ufw/after.rules`, và export cấu hình Switch/VLAN (nếu có) + `sha256sum` | Đủ rule chặn mặc định & chưa mở `8443/tcp` | `<lab-private-dir>/snapshots/pre-cp2/` |
+| **S3** | `swm-vm-cp2-<YYYYMMDD>-<HHMM>Z-01` | Snapshot VM trên Hypervisor + đóng gói `tar -czf` cấu hình runtime ngoài repo (`infra/docker-compose.yml`, `infra/nginx`, `infra/freeradius`, `infra/.env`, gồm `infra/nginx/certs`), `chmod 600` + `docker compose ps` / image tags + `sha256sum` | Kiểm checksum SHA-256 & snapshot VM hoàn tất | Hypervisor + `<lab-private-dir>/snapshots/pre-cp2/` |
+| **S4** | `swm-db-cp2-<YYYYMMDD>-<HHMM>Z-01` | Ghi `alembic current` (xác nhận `m001_cp1_foundation`), chạy `pg_dump -Fc`, `chmod 600` + `sha256sum`, **restore thử vào DB tạm** rồi xóa DB tạm ([07](../07-snapshot-rollback-and-recovery-strategy.md) §2.3) | `pg_restore` thành công trước khi chạy `m002_cp2_auth_rbac` | `<lab-private-dir>/snapshots/pre-cp2/` (mã hóa) |
+
+```bash
+# Chạy ngoài repo trên VM_Lab (thay <lab-private-dir>, <pg-user>, <YYYYMMDD>-<HHMM>Z)
+umask 077
+SNAP_DIR="<lab-private-dir>/snapshots/pre-cp2"
+TS="<YYYYMMDD>-<HHMM>Z"
+mkdir -p "$SNAP_DIR"
+date -u > "$SNAP_DIR/captured-at-utc.txt"
+
+# S2 — Host Firewall / UFW / DOCKER-USER
+sudo ufw status numbered > "$SNAP_DIR/swm-net-cp2-${TS}-01-ufw.txt"
+sudo iptables -S DOCKER-USER > "$SNAP_DIR/swm-net-cp2-${TS}-01-docker-user.txt"
+sudo cp /etc/ufw/after.rules "$SNAP_DIR/swm-net-cp2-${TS}-01-after.rules"
+sudo chown "$(id -u):$(id -g)" "$SNAP_DIR/swm-net-cp2-${TS}-01-after.rules"
+
+# S3 — Compose / Nginx / FreeRADIUS / .env / certs (NGOÀI REPO) + image tags
+docker compose -f infra/docker-compose.yml ps > "$SNAP_DIR/swm-vm-cp2-${TS}-01-compose-ps.txt"
+docker compose -f infra/docker-compose.yml images > "$SNAP_DIR/swm-vm-cp2-${TS}-01-images.txt"
+tar -czf "$SNAP_DIR/swm-vm-cp2-${TS}-01-config.tar.gz" \
+  infra/docker-compose.yml infra/nginx infra/freeradius infra/.env
+chmod 600 "$SNAP_DIR/swm-vm-cp2-${TS}-01-config.tar.gz"
+# (Tạo thêm Hypervisor VM snapshot đặt tên swm-vm-cp2-${TS}-01)
+
+# S4 — PostgreSQL dump + alembic current (phải là m001_cp1_foundation) + test restore
+docker compose -f infra/docker-compose.yml exec -T backend \
+  alembic current > "$SNAP_DIR/swm-db-cp2-${TS}-01-alembic.txt"
+docker compose -f infra/docker-compose.yml exec -T postgres \
+  pg_dump -U "<pg-user>" -d swm_lab -Fc > "$SNAP_DIR/swm-db-cp2-${TS}-01.dump"
+chmod 600 "$SNAP_DIR/swm-db-cp2-${TS}-01.dump"
+# Restore kiểm chứng vào DB tạm rồi dọn sạch
+docker compose -f infra/docker-compose.yml exec -T postgres \
+  createdb -U "<pg-user>" swm_lab_restore_check
+docker compose -f infra/docker-compose.yml exec -T postgres \
+  pg_restore -U "<pg-user>" -d swm_lab_restore_check --clean --if-exists < "$SNAP_DIR/swm-db-cp2-${TS}-01.dump"
+docker compose -f infra/docker-compose.yml exec -T postgres \
+  dropdb -U "<pg-user>" swm_lab_restore_check
+
+# Checksum tất cả file snapshot (ghi thêm kết quả vào Snapshot Register ngoài repo)
+sha256sum "$SNAP_DIR"/*-"${TS}"-* > "$SNAP_DIR/swm-pre-cp2-${TS}.sha256"
+```
+
+### 5.2. Mốc Snapshot xuyên suốt CP2 & Cổng dừng PO
+
 - **Snapshot bắt buộc ([07](../07-snapshot-rollback-and-recovery-strategy.md) §2.1):**
   1. Trước khi áp `infra/nginx/templates/admin.conf.template`, quy tắc UFW mới hoặc container `admin-ui` (`S2`, `S3`).
   2. Trước khi chạy `m002_cp2_auth_rbac` (`S4`).
   3. Trước khi chạy `m003_cp2_lead_consent` (`S4`).
   4. Trước khi chuyển AP22 SSID sang template engine `CP2-b` (`S1`, `S4`).
   5. **Golden Snapshot CP2** ngay sau khi PO ký duyệt nghiệm thu CP2 ([06](../06-lab-test-matrix-and-acceptance.md) §6.2).
-- **Cổng dừng bắt buộc:** PO là người duyệt duy nhất cho kế hoạch `SWM-PLN-CP2-EXEC`, trạng thái `ADR-013`, mở nhánh triển khai, mọi `git merge`/`tag`/`push`, và ký duyệt nghiệm thu `CP2` trước khi sang `CP3`.
+- **Cổng dừng bắt buộc:** `SWM-PLN-CP2-EXEC` và `ADR-013` đã được PO phê duyệt ngày `2026-12-30`. Các cổng dừng PO tiếp theo gồm: (a) xác nhận mở **Batch 1 (`CP2-01..03`)** sau khi hoàn tất Pre-CP2 Golden Snapshot `S1..S4` ngoài repo, (b) mọi thao tác `git merge`/`tag`/`push`, và (c) ký duyệt nghiệm thu `CP2` ([06](../06-lab-test-matrix-and-acceptance.md) §6.2) trước khi sang `CP3`.

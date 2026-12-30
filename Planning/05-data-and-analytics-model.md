@@ -133,7 +133,7 @@ erDiagram
 | Migration | Nội dung |
 | :--- | :--- |
 | `m001_cp1_foundation` | `tenants`, `locations`, `access_points`, `campaigns`, `campaign_revisions` (default), `portal_attempts`, `network_sessions`, `accounting_events`, `analytics_events`, `audit_logs` (cơ bản) + seed giả lập (1 tenant, 1 location, 1 AP22, 1 default campaign) |
-| `m002_cp2_auth_rbac` | `users`, `roles`, `memberships` + seed 1 Admin Lab (từ biến môi trường/secret ngoài repo) & role cơ bản (`tenant_admin`, `nms_operator`) — kích hoạt ở `CP2-0` (`ADR-013` *Proposed*) |
+| `m002_cp2_auth_rbac` | `users`, `roles`, `memberships` + seed 1 Admin Lab (từ biến môi trường/secret ngoài repo) & role cơ bản (`tenant_admin`, `nms_operator`) — kích hoạt ở `CP2-0` (`ADR-013` *Accepted*) |
 | `m003_cp2_lead_consent` | `leads`, `lead_submissions`, `consent_evidences` + trigger append-only — kích hoạt ở `CP2-a` |
 | `m004_cp3_admin_analytics` | `vouchers`, `integration_outbox`, materialized views/index analytics — kích hoạt ở `CP3` |
 

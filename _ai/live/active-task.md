@@ -4,29 +4,30 @@
 
 ## Metadata
 
-- **Task ID:** `CP2-PLAN-001`
-- **Title:** Chốt thiết kế kéo Dashboard AP (NMS) lên đầu CP2 & đồng bộ tài liệu SSOT
-- **Status:** `in_progress` (`idle` | `in_progress` | `blocked` | `done`)
-- **Branch:** `feat/cp2-nms-and-portal` *(đang dừng tại cổng PO Sign-off Gate trước khi triển khai Batch 1)*
-- **Owner:** Principal Solutions Architect / PO Review
+- **Task ID:** `CP2-GATE-001`
+- **Title:** Pre-Batch Gate & SSOT Sync CP2 (Khóa giao tiếp Batch 1 & Checklist Snapshot S1..S4)
+- **Status:** `done` (`idle` | `in_progress` | `blocked` | `done`)
+- **Branch:** `feat/cp2-nms-and-portal` *(tách từ `main` `3336d07`, tag `v0.1.0-cp1` — dừng cổng chờ PO mở Batch 1)*
+- **Owner:** Principal Solutions Architect & Release Gate Lead
 - **Updated:** `2026-12-30`
 
 ## Objective
 
-- Đưa hạng mục **Dashboard quản trị AP (NMS + khung `admin-ui/`)** từ CP3 lên đầu CP2 (`CP2-0 → CP2-a → CP2-b`), đồng bộ nhất quán vào `Planning/` và `_ai/live/` theo 8 quyết định PO (`Q1-A`, `Q2..Q8-Default`), bảo toàn 5 bất biến (`INV-1..5`).
+- Ghi nhận PO phê duyệt `SWM-PLN-CP2-EXEC` (`Approved`) và `ADR-013` (`Accepted`), khóa 3 thông số giao tiếp cho Batch 1 (`CP2-01..03`), chuẩn bị checklist/lệnh Pre-CP2 Golden Snapshot `S1..S4` trước `m002_cp2_auth_rbac`, và bàn giao tại cổng dừng trước khi viết code.
 
 ## Scope & Non-Goals
 
-- **In scope:** Tài liệu `.md` trong `Planning/` (bao gồm `Planning/checkpoints/cp2-execution-plan.md`), `_ai/live/`, và `_ai/archive/2026-12-30-repo-std-001.md`.
-- **Out of scope:** `backend/**`, `frontend/**`, `admin-ui/**`, `infra/**`, `tests/**`, `migrations/**`, `git commit`/`push`/`merge`/`tag`/tạo nhánh.
+- **In scope:** Tài liệu `.md` trong `Planning/`, `_ai/live/`, và `_ai/archive/2026-12-30-cp2-plan-001.md`.
+- **Out of scope:** `backend/**`, `frontend/**`, `admin-ui/**`, `infra/**`, `migrations/**`, `tests/**`, `git commit`/`push`/`merge`/`tag`.
 
 ## Checklist
 
-- [x] Lưu trữ task hoàn tất `REPO-STD-001` vào `_ai/archive/2026-12-30-repo-std-001.md`.
-- [x] Pha 1 — Phỏng vấn `Grill-Me` (`Q1..Q8`) và nhận xác nhận từ PO (`Q1-A`, `Q2..Q8-Default`).
-- [x] Pha 2 — Tạo [cp2-execution-plan.md](../../Planning/checkpoints/cp2-execution-plan.md) và đồng bộ `Planning/00-index.md`, `01`, `02`, `03`, `05`, `06`, `07`, `08` (`ADR-013` *Proposed*), `09`.
-- [x] Cập nhật `_ai/live/active-task.md` và `_ai/live/handoff.md` (`<60` dòng).
-- [ ] PO rà soát & ký duyệt `cp2-execution-plan.md` + `ADR-013` trước khi mở nhánh triển khai `CP2-0`.
+- [x] Lưu trữ task hoàn tất `CP2-PLAN-001` vào `_ai/archive/2026-12-30-cp2-plan-001.md`.
+- [x] Nâng `ADR-013` sang `Accepted` và đồng bộ `SWM-PLN-CP2-EXEC = Approved` tại `Planning/00-index.md`, `01`, `03`, `05`, `08`, và `cp2-execution-plan.md`.
+- [x] Khóa 3 thông số giao tiếp Batch 1 (`auth` API, cookie/CSRF double-submit, `admin-ui` port/network) tại [cp2-execution-plan.md](../../Planning/checkpoints/cp2-execution-plan.md) §2.0 và đồng bộ [03-system-design-document.md](../../Planning/03-system-design-document.md).
+- [x] Bổ sung checklist & lệnh Pre-CP2 Golden Snapshot `S1..S4` (placeholder-safe) trước `m002_cp2_auth_rbac` tại [cp2-execution-plan.md](../../Planning/checkpoints/cp2-execution-plan.md) §5.1.
+- [x] Cập nhật `_ai/live/active-task.md` và `_ai/live/handoff.md` (`<60` dòng), gỡ blocker PO Sign-off kế hoạch & ADR-013.
+- [ ] PO xác nhận mở Batch 1 (`CP2-01..03`) và thực thi Pre-CP2 Golden Snapshot `S1..S4` ngoài repo trước khi chạy `m002_cp2_auth_rbac`.
 
 ## Verification Commands
 
@@ -39,5 +40,7 @@ git status --short
 ## References
 
 - SSOT Index: [Planning/00-index.md](../../Planning/00-index.md)
-- CP2 Plan (Draft): [cp2-execution-plan.md](../../Planning/checkpoints/cp2-execution-plan.md)
-- ADR-013 (Proposed): [08-architecture-decision-records.md](../../Planning/08-architecture-decision-records.md)
+- CP2 Plan (Approved): [cp2-execution-plan.md](../../Planning/checkpoints/cp2-execution-plan.md)
+- ADR-013 (Accepted): [08-architecture-decision-records.md](../../Planning/08-architecture-decision-records.md)
+- SDD (Batch 1 Auth/CSRF/Edge): [03-system-design-document.md](../../Planning/03-system-design-document.md)
+- Snapshot Strategy (`S1..S4`): [07-snapshot-rollback-and-recovery-strategy.md](../../Planning/07-snapshot-rollback-and-recovery-strategy.md)

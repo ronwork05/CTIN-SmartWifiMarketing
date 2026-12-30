@@ -5,7 +5,7 @@
 | **Mã tài liệu** | `SWM-PLN-03` |
 | **Đối tượng đọc chính** | Dev, Architect |
 | **Trạng thái** | `Active Baseline v2.0 — Clean-Slate Rebuild` (lập `2026-12-16`) |
-| **Quyết định nền** | `A5` → `ADR-011` (Stack Option 1), `ADR-012` (SSR Portal vs SPA Admin), `B2` → `ADR-008`, `ADR-013` *(Proposed — kéo Dashboard AP NMS & `admin-ui/` lên đầu CP2)* |
+| **Quyết định nền** | `A5` → `ADR-011` (Stack Option 1), `ADR-012` (SSR Portal vs SPA Admin), `B2` → `ADR-008`, `ADR-013` *(Accepted — kéo Dashboard AP NMS & `admin-ui/` lên đầu CP2)* |
 | **Liên quan** | [02](./02-system-architecture.md) · [04](./04-hardware-abstraction-and-adapter-spec.md) · [05](./05-data-and-analytics-model.md) · [06](./06-lab-test-matrix-and-acceptance.md) · [08](./08-architecture-decision-records.md) |
 
 > Tài liệu này mô tả **thiết kế để xây mới từ con số 0**. Mã nguồn PoC cũ trong repo (`app/`, `tests/`, `nginx/`...) **không** là baseline; chỉ được tái sử dụng có chọn lọc sau khi PO duyệt.
@@ -185,11 +185,11 @@ sequenceDiagram
 
 ## 3. Checkpoint 2 — NMS (`CP2-0`) & Dual-Track (`ADR-008`, `ADR-013`)
 
-### 3.0. Chặng `CP2-0` — Dashboard Quản trị AP (NMS & khung `admin-ui/`, `ADR-013` *Proposed*)
+### 3.0. Chặng `CP2-0` — Dashboard Quản trị AP (NMS & khung `admin-ui/`, `ADR-013` *Accepted*)
 
 Kéo gọn module NMS và khung `admin-ui/` lên đầu CP2 theo 3 đợt ngắn (giữ **0** biểu đồ Analytics/KPI, Lead CRM hay Campaign Builder của CP3):
 
-- **Đợt 1 — Khung, Auth/RBAC & Cô lập Edge:** Migration `m002_cp2_auth_rbac` (`users`, `roles`, `memberships`); phiên đăng nhập `HttpOnly + Secure + SameSite=Strict` cookie + CSRF double-submit header + kiểm `auth_version` + Argon2id + login rate limit; quyền tối thiểu (`nms.view`, `nms.manage`, `campaign.manage`, `audit.view`); MFA TOTP sau feature flag (`SWM_ADMIN_MFA_ENABLED=false` ở Lab CP2); `admin-ui/` chạy `output: 'standalone'` (`512m` RAM, `swm_internal` only); Nginx vhost/port quản trị riêng (`admin.conf.template`, ngoài Walled Garden AP22) + IP allowlist (`allow <admin-lan-cidr>; deny <ap22-mgmt-ip>; deny all;`) + UFW; CI tĩnh (`eslint`, `tsc --noEmit`, `next build`, quét `INV-5` trên `admin-ui/src/`).
+- **Đợt 1 — Khung, Auth/RBAC & Cô lập Edge:** Migration `m002_cp2_auth_rbac` (`users`, `roles`, `memberships`); Auth API same-origin qua Nginx Admin (`POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`); phiên đăng nhập dùng session cookie `swm_admin_session` (`HttpOnly; Secure; SameSite=Strict; Path=/`; không đặt `Domain`), CSRF cookie `swm_admin_csrf` (`HttpOnly=false; Secure; SameSite=Strict; Path=/`; không đặt `Domain`) và header bắt buộc `X-CSRF-Token` (double-submit) cho mọi state-changing request trừ `login`, kèm kiểm `auth_version` + Argon2id + login rate limit; quyền tối thiểu (`nms.view`, `nms.manage`, `campaign.manage`, `audit.view`); MFA TOTP sau feature flag (`SWM_ADMIN_MFA_ENABLED=false` ở Lab CP2); `admin-ui/` chạy `output: 'standalone'`, port nội bộ `3000/tcp` chỉ gắn mạng `swm_internal` (không publish port ra host, `512m` RAM); reverse proxy qua `admin.conf.template` trên `ADMIN_HTTPS_PORT=8443` / `ADMIN_DOMAIN=<admin-domain>` (ngoài Walled Garden AP22) + IP allowlist (`allow <admin-lan-cidr>; deny <ap22-mgmt-ip>; deny all;`) + UFW; CI tĩnh (`eslint`, `tsc --noEmit`, `next build`, quét `INV-5` trên `admin-ui/src/`). Hợp đồng khóa chi tiết xem [cp2-execution-plan.md](./checkpoints/cp2-execution-plan.md) §2.0.
 - **Đợt 2 — Inventory, Capability Matrix & RADIUS Observation:** CRUD mềm (`row_version` optimistic lock → `409 CONFLICT`, Archive/Retire, cấm xóa cứng) cho cây `Location` (`SITE → BUILDING → FLOOR → ZONE`) và `access_points` (`vendor_code` qua `AdapterRegistry`, `model_code`, `ap_identifier`, `ssid_map`, `location_id`, `status`). UI Capability Matrix đọc từ `capability_profile_json` (khóa/ẩn nút Tier 2 trên AP22 kèm drawer Runbook [07](./07-snapshot-rollback-and-recovery-strategy.md) §3.1, `0` vendor branching). Tách bạch `ap.health_state` (`UNKNOWN` trên AP22) + `ap.last_observed_at` (RADIUS) với bảng `network_sessions` (`lifecycle_state` vs `observation_state`; `STALE` khi phiên `ACTIVE` quá `SWM_SESSION_STALE_SECONDS`, mặc định `960s` > `Session-Timeout 900s`).
 - **Đợt 3 — Remote Post-Connect Redirect, Dual Allowlist & Audit:** Sửa từ xa `redirect_after_connect` qua dịch vụ `cms` để publish `campaign_revision` mới bất biến (clone `portal_flow_config`, cập nhật `campaigns.active_revision_id` kèm `row_version`); tách rạch ròi 2 allowlist `https://` (`allowed_grant_hosts_json` cho Auth Grant host vs `allowed_redirect_hosts` cấp Tenant/config cho Landing host); ghi `audit_logs` đầy đủ kèm modal nhắc Snapshot `S1`/`S4` + ô `snapshot_ref` (tùy chọn).
 
@@ -352,7 +352,7 @@ Thứ tự: `priority` cao hơn → độ đặc hiệu target (`AP > Group > Lo
 
 | Method | Đường dẫn | Permission | Mục đích |
 | :-: | :--- | :--- | :--- |
-| `POST` | `/api/v1/auth/login` · `/logout` · `GET /api/v1/auth/me` | — / đã xác thực | Đăng nhập/đăng xuất quản trị (HttpOnly cookie, CSRF header, rate limit, MFA flag) |
+| `POST` | `/api/v1/auth/login` · `/logout` · `GET /api/v1/auth/me` | — / đã xác thực | Đăng nhập/đăng xuất quản trị (`swm_admin_session` HttpOnly cookie, `swm_admin_csrf` + `X-CSRF-Token`, rate limit, MFA flag) |
 | `GET/POST/PATCH` | `/api/v1/admin/locations` | `nms.view` / `nms.manage` | Inventory cây địa điểm (CRUD mềm, `row_version`) |
 | `GET/POST/PATCH` | `/api/v1/admin/access-points` | `nms.view` / `nms.manage` | Inventory AP, Capability Matrix, allowlist (CRUD mềm, `row_version`) |
 | `GET` | `/api/v1/admin/access-points/{id}/sessions` | `nms.view` | Phiên gần đây (`lifecycle_state` tách `observation_state`, RADIUS) |
@@ -383,7 +383,7 @@ Thứ tự: `priority` cao hơn → độ đặc hiệu target (`AP > Group > Lo
 
 | Hạng mục | Thiết kế |
 | :--- | :--- |
-| **CSRF** | Token CSRF theo attempt cho `POST /portal/*`; `SameSite=Lax/Strict` cho phiên Admin; Admin API yêu cầu header kép |
+| **CSRF** | Token CSRF theo attempt cho `POST /portal/*`; Admin dùng cookie `swm_admin_session` + `swm_admin_csrf` (`SameSite=Strict`, `Path=/`, host-only không đặt `Domain`) và header bắt buộc `X-CSRF-Token` (double-submit) cho mọi state-changing request trừ `login` |
 | **XSS/CSP** | Jinja2 autoescape; CSP chặt (`default-src 'self'`; không inline script trên Portal); sanitize HTML của khối text; allowlist component |
 | **Open Redirect** | Mọi URL đích: `https://` nghiêm ngặt; tách 2 allowlist: `access_points.allowed_grant_hosts_json` (chỉ Auth Grant host) và `allowed_redirect_hosts` cấp Tenant/config (chỉ Landing host `redirect_after_connect`); không phản chiếu `url` đầu vào |
 | **Rate Limiting** | Nginx + app theo IP/attempt/MAC-hash cho Portal; theo tài khoản/IP cho login quản trị |
@@ -392,6 +392,6 @@ Thứ tự: `priority` cao hơn → độ đặc hiệu target (`AP > Group > Lo
 | **Mã hóa PII** | AES-256-GCM (hoặc Fernet) ở tầng ứng dụng cho `name`, `contact`, `fields`; khóa trong secret manager/biến môi trường (không commit); xoay khóa có phiên bản |
 | **Mask** | Giao diện mặc định mask (`09***123`); chỉ `pii.view` mới thấy đầy đủ; mọi lần xem đầy đủ/xuất ghi `audit_logs` |
 | **CSV Injection** | Ô bắt đầu bằng `=`, `+`, `-`, `@`, `\t`, `\r` được prefix `'`; file tạm mã hóa; link TTL; quyền kiểm lại khi tải |
-| **Quản trị** | Mật khẩu băm Argon2id; cookie `HttpOnly + Secure + SameSite=Strict` + CSRF double-submit header; MFA TOTP đặt sau cờ `SWM_ADMIN_MFA_ENABLED` (tắt ở Lab CP2, **bắt buộc bật** trước `Test Small Size` cho platform/tenant admin); phiên có thể thu hồi (`auth_version`) |
+| **Quản trị** | Mật khẩu băm Argon2id; cookie `swm_admin_session` (`HttpOnly; Secure; SameSite=Strict; Path=/`; không đặt `Domain`) + CSRF double-submit (`swm_admin_csrf` + `X-CSRF-Token`); MFA TOTP đặt sau cờ `SWM_ADMIN_MFA_ENABLED` (tắt ở Lab CP2, **bắt buộc bật** trước `Test Small Size` cho platform/tenant admin); phiên có thể thu hồi (`auth_version`) |
 | **Cấu hình** | Cấm giá trị mặc định cho secret ở môi trường không-dev (ứng dụng từ chối khởi động) |
 | **Log** | JSON, UTC, có `request_id`/`correlation_id`; bộ lọc redaction cho SĐT/email/MAC/token; không log body form |
