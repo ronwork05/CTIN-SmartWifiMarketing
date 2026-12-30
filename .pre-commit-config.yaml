@@ -37,8 +37,7 @@ repos:
     rev: v0.17.2
     hooks:
       - id: markdownlint-cli2
-        args: ["--config", ".markdownlint.json"]
-        exclude: ^(_ai/archive/|_ai/sandbox/|\.agents/|Planning/docs/|Planning/0[0-9]-|Planning/checkpoints/checkpoint-1-execution-plan\.md$|Planning/checkpoints/cp1-acceptance-packet\.md$|infra/)
+        exclude: ^(_ai/archive/|_ai/sandbox/|\.agents/|Planning/docs/|Planning/00-brainstorm\.md$|Planning/0[1-9]-|Planning/checkpoints/checkpoint-1-execution-plan\.md$|Planning/checkpoints/cp1-acceptance-packet\.md$|infra/)
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.8

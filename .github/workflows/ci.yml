@@ -38,7 +38,6 @@ jobs:
       python: ${{ steps.filter.outputs.python }}
       infra: ${{ steps.filter.outputs.infra }}
       containers: ${{ steps.filter.outputs.containers }}
-      docs_governance: ${{ steps.filter.outputs.docs_governance }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -69,13 +68,6 @@ jobs:
               - 'backend/pyproject.toml'
               - 'backend/alembic.ini'
               - '.github/workflows/ci.yml'
-            docs_governance:
-              - '*.md'
-              - '.markdownlint.json'
-              - '.markdownlintignore'
-              - 'Planning/**'
-              - '_ai/**'
-              - '.github/**'
 
   security-and-invariants:
     name: Security & Invariants (INV-4 / INV-5)
@@ -130,9 +122,7 @@ jobs:
         run: python infra/scripts/check_redaction.py . --exclude "tests/*" --exclude "Planning/docs/*" --format text
 
       - name: Lint governed Markdown docs (markdownlint-cli2)
-        run: >-
-          npx --yes markdownlint-cli2@0.17.2 --config .markdownlint.json
-          "*.md" "Planning/00-index.md" "Planning/00-workflow-guide.md" "_ai/live/*.md" ".github/*.md"
+        run: npx --yes markdownlint-cli2@0.17.2 "**/*.md"
 
   python-quality:
     name: Python Lint, Format & Typecheck

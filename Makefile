@@ -23,7 +23,7 @@ lint: ## Run Ruff, Yamllint, ShellCheck, and Markdownlint checks
 	$(RUFF) format --check --config backend/pyproject.toml backend/src backend/alembic infra/scripts tests
 	yamllint -c .yamllint.yml .
 	shellcheck --severity=warning infra/scripts/*.sh infra/freeradius/*.sh infra/host-network/*.sh.template
-	markdownlint-cli2 --config .markdownlint.json "*.md" "Planning/00-index.md" "Planning/00-workflow-guide.md" "_ai/live/*.md" ".github/*.md"
+	markdownlint-cli2 "**/*.md"
 
 typecheck: ## Run strict Mypy typecheck across backend, alembic, scripts, and tests
 	$(MYPY) --config-file backend/pyproject.toml backend/src/swm backend/alembic infra/scripts tests

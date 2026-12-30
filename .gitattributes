@@ -30,7 +30,7 @@ Makefile text eol=lf
 .editorconfig text eol=lf
 .gitignore text eol=lf
 .gitattributes text eol=lf
-.markdownlintignore text eol=lf
+.markdownlint-cli2.jsonc text eol=lf
 .pre-commit-config.yaml text eol=lf
 
 # SWM-specific paths

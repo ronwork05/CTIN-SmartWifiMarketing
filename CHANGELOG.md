@@ -10,7 +10,7 @@ Tài liệu này ghi nhận mọi thay đổi đáng chú ý của **CTIN Smart 
 - `.github/copilot-instructions.md` và `.github/PULL_REQUEST_TEMPLATE.md` tích hợp bất biến `INV-1..5`, Redaction 7/7 và cổng duyệt PO.
 - Hai Core Persona Skills còn thiếu từ `Repo-Template` (`agency-software-architect`, `agency-reality-checker`) vào `.agents/agency-agents/skills/` (tổng `16` skill active: `8 Core + 8 Extended`).
 - `Planning/00-workflow-guide.md` và thư mục `Planning/checkpoints/` lưu trữ hồ sơ theo từng Checkpoint.
-- Bộ cấu hình hygiene & linter lai (Tier 1 + Tier 2): `.editorconfig`, `.yamllint.yml`, `.markdownlint.json`, `.markdownlintignore`, `Makefile` ở gốc repo (gọi thẳng `infra/docker-compose.yml` và `backend/pyproject.toml`).
+- Bộ cấu hình hygiene & linter lai (Tier 1 + Tier 2): `.editorconfig`, `.yamllint.yml`, `.markdownlint.json`, `.markdownlint-cli2.jsonc`, `Makefile` ở gốc repo (gọi thẳng `infra/docker-compose.yml` và `backend/pyproject.toml`).
 
 ### Đã thay đổi
 

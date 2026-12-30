@@ -39,7 +39,7 @@ mypy --config-file backend/pyproject.toml backend/src/swm backend/alembic infra/
 pytest -c backend/pyproject.toml tests/unit tests/contract tests/integration/test_portal_flow_fail_closed.py tests/integration/test_capability_truth_and_static_checks.py
 docker compose -f infra/docker-compose.yml config -q
 yamllint -c .yamllint.yml .
-markdownlint-cli2 --config .markdownlint.json "*.md" "Planning/00-index.md" "Planning/00-workflow-guide.md" "_ai/live/*.md" ".github/*.md"
+markdownlint-cli2 "**/*.md"
 ```
 
 ## References
