@@ -239,8 +239,8 @@ def test_argon2id_hash_verify_and_fail_closed_bounds() -> None:
     assert verify_password("WrongPass!123", encoded) is False
     assert verify_password("", encoded) is False
 
-    # Tampered digest
-    tampered = encoded[:-1] + ("A" if encoded[-1] != "A" else "B")
+    # Tampered digest (mutate a data character, not the trailing char whose low 2 bits are padding)
+    tampered = encoded[:-2] + ("A" if encoded[-2] != "A" else "B") + encoded[-1]
     assert verify_password("MyStrongPass!123", tampered) is False
 
     # Malformed & out-of-bounds memory cost (DoS protection)
