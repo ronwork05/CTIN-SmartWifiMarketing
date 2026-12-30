@@ -247,10 +247,13 @@ class MockAdapter(BaseVendorAdapter):
         ref = attempt_ref.strip()
         if not ref or _CONTROL_CHAR_RE.search(ref):
             raise AdapterValidationError("Invalid attempt reference.")
+        fields: dict[str, str] = {"attempt_ref": ref, "grant_mode": "mock_dev_ci"}
+        if ctx.redirect_after_connect is not None:
+            fields["redirect_url"] = ctx.redirect_after_connect
         return GrantAction(
             method=self._default_grant_method,
             target=target,
-            fields={"attempt_ref": ref, "grant_mode": "mock_dev_ci"},
+            fields=fields,
             radius_expected=False,
         )
 

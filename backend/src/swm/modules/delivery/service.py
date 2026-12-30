@@ -401,6 +401,10 @@ class PortalService:
         expires_at = now_utc + timedelta(seconds=ttl_seconds)
         attempt_id = uuid.uuid4()
 
+        raw_redirect = resolved_campaign.portal_flow_config.get("redirect_after_connect")
+        redirect_after_connect = (
+            raw_redirect.strip() if isinstance(raw_redirect, str) and raw_redirect.strip() else None
+        )
         redacted_context: dict[str, Any] = {
             "vendor_code": resolved_ap.vendor_code,
             "ap_identifier": resolved_ap.ap_identifier,
@@ -414,6 +418,8 @@ class PortalService:
             "location_type": resolved_ap.location_type.value,
             "location_timezone": resolved_ap.location_timezone,
         }
+        if redirect_after_connect is not None:
+            redacted_context["redirect_after_connect"] = redirect_after_connect
 
         init_attempt = PortalAttemptRecord(
             attempt_id=attempt_id,
@@ -523,6 +529,10 @@ class PortalService:
             }
         raw_ssid = ctx_data.get("ssid")
         ssid = raw_ssid if isinstance(raw_ssid, str) and raw_ssid.strip() else None
+        raw_redirect = ctx_data.get("redirect_after_connect")
+        redirect_after_connect = (
+            raw_redirect.strip() if isinstance(raw_redirect, str) and raw_redirect.strip() else None
+        )
 
         return EntryContext(
             vendor_code=resolved_ap.vendor_code,
@@ -531,6 +541,7 @@ class PortalService:
             client_mac=_REDACTED_PLACEHOLDER_MAC,
             client_ip=None,
             vendor_context=vendor_context,
+            redirect_after_connect=redirect_after_connect,
         )
 
     @staticmethod

@@ -84,7 +84,7 @@ class RequestContextAndSecurityMiddleware(BaseHTTPMiddleware):
         )
 
         path = request.url.path
-        if path.startswith(("/portal", "/internal")):
+        if path.startswith(("/portal", "/internal", "/api/v1")):
             response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
         elif path.startswith("/static/portal"):
             response.headers.setdefault("Cache-Control", "public, max-age=300")

@@ -17,9 +17,9 @@
 | Nhóm miền | Bảng | Mục đích | Kích hoạt (Alembic) |
 | :--- | :--- | :--- | :---: |
 | **Tổ chức & Quyền** | `tenants` | Khách hàng/đối tác; ranh giới cô lập | CP1 |
-| | `users` | Danh tính quản trị | CP3 |
-| | `roles` | Tập permission | CP3 |
-| | `memberships` | Gán user–tenant–role–location scope | CP3 |
+| | `users` | Danh tính quản trị | CP2 (`CP2-0`: `m002`) |
+| | `roles` | Tập permission | CP2 (`CP2-0`: `m002`) |
+| | `memberships` | Gán user–tenant–role–location scope | CP2 (`CP2-0`: `m002`) |
 | **Địa điểm & Hạ tầng** | `locations` | Cây `Site → Building → Floor → Zone` + Geo/City | CP1 |
 | | `access_points` | AP, vendor, capability, allowlist grant host | CP1 |
 | **Chiến dịch & Nội dung** | `campaigns` | Chiến dịch (kể cả Default) | CP1 (default) → CP3 |
@@ -81,7 +81,7 @@ erDiagram
 | Bảng | Cột chính | Ràng buộc |
 | :--- | :--- | :--- |
 | `locations` | `location_id` PK, `tenant_id` FK, `parent_id` FK, `location_code`, `name`, `type` (`SITE/BUILDING/FLOOR/ZONE`), `address`, `city_code`, `region_code`, `geo_lat`, `geo_lng`, `timezone` null (kế thừa), `status`, `row_version` | `UQ(tenant_id, location_code)`; cấm vòng lặp; parent cùng tenant |
-| `access_points` | `ap_id` PK, `tenant_id` FK, `location_id` FK, `vendor_code`, `model_code`, `ap_identifier` (đã chuẩn hóa), `ap_mac_hash`, `ssid_map` (jsonb), `capability_profile_json`, `allowed_grant_hosts_json`, `adapter_version`, `health_state`, `last_observed_at`, `status` | `UQ(tenant_id, vendor_code, ap_identifier)`; `allowed_grant_hosts_json` chỉ host `https` |
+| `access_points` | `ap_id` PK, `tenant_id` FK, `location_id` FK, `vendor_code`, `model_code`, `ap_identifier` (đã chuẩn hóa), `ap_mac_hash`, `ssid_map` (jsonb), `capability_profile_json`, `allowed_grant_hosts_json`, `adapter_version`, `health_state`, `last_observed_at`, `status`, `row_version` | `UQ(tenant_id, vendor_code, ap_identifier)`; `allowed_grant_hosts_json` chỉ chứa Auth Grant host `https://` (tách riêng với `allowed_redirect_hosts` cấp Tenant/config cho `redirect_after_connect`) |
 
 ### 2.3. Chiến dịch & Nội dung
 
@@ -133,8 +133,9 @@ erDiagram
 | Migration | Nội dung |
 | :--- | :--- |
 | `m001_cp1_foundation` | `tenants`, `locations`, `access_points`, `campaigns`, `campaign_revisions` (default), `portal_attempts`, `network_sessions`, `accounting_events`, `analytics_events`, `audit_logs` (cơ bản) + seed giả lập (1 tenant, 1 location, 1 AP22, 1 default campaign) |
-| `m002_cp2_lead_consent` | `leads`, `lead_submissions`, `consent_evidences` + trigger append-only |
-| `m003_cp3_admin_analytics` | `users`, `roles`, `memberships`, `vouchers`, `integration_outbox`, materialized views/index analytics |
+| `m002_cp2_auth_rbac` | `users`, `roles`, `memberships` + seed 1 Admin Lab (từ biến môi trường/secret ngoài repo) & role cơ bản (`tenant_admin`, `nms_operator`) — kích hoạt ở `CP2-0` (`ADR-013` *Accepted*) |
+| `m003_cp2_lead_consent` | `leads`, `lead_submissions`, `consent_evidences` + trigger append-only — kích hoạt ở `CP2-a` |
+| `m004_cp3_admin_analytics` | `vouchers`, `integration_outbox`, materialized views/index analytics — kích hoạt ở `CP3` |
 
 Nguyên tắc: **chỉ thêm, không đổi tên/đập bảng**; mọi migration có `downgrade` kiểm thử ở `07`.
 

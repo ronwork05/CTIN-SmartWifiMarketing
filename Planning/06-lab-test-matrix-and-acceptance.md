@@ -60,7 +60,7 @@ Mọi giá trị nhạy cảm là **placeholder**; giá trị thật lưu ngoài
 
 ---
 
-## 3. Test Suite CP2 — Core Software & Extensible Portal (`TC-CP2-01..10`)
+## 3. Test Suite CP2 — NMS, Core Software & Extensible Portal (`TC-CP2-01..13`)
 
 | ID | Tên | Các bước chính | Kết quả kỳ vọng | Bằng chứng |
 | :--- | :--- | :--- | :--- | :--- |
@@ -74,6 +74,9 @@ Mọi giá trị nhạy cảm là **placeholder**; giá trị thật lưu ngoài
 | **TC-CP2-08** | Open Redirect / CSRF / XSS | Thử `url`/grant host ngoài allowlist; POST thiếu CSRF; chèn script vào field | Đều bị chặn; CSP hiệu lực | Log, ảnh |
 | **TC-CP2-09** | Tenant spoof / Rate limit / Enumeration | Gửi `tenant_id` giả; spam form/login; thử đoán tài khoản | Bỏ qua `tenant_id` client; bị `RATE_LIMIT`; thông báo lỗi chung | Log |
 | **TC-CP2-10** | Extensibility | Thêm config `video_gate` (hoặc `survey`) qua DB, **không** sửa mã lõi | Flow mới render và kết nối đúng; contract test Adapter vẫn pass | Config, diff `0` dòng lõi |
+| **TC-CP2-11** | Admin Auth, RBAC, IDOR & Cô lập Guest SSID (`CP2-0`) | Thử đăng nhập sai/đúng, gọi API không CSRF/hết hạn `auth_version`, user thiếu quyền (`403`), giả `tenant_id`/location ngoài scope; probe kênh Admin & `/api/v1/*` từ Guest SSID | Cookie `HttpOnly+Secure+SameSite=Strict`, chặn CSRF/IDOR/sai quyền; Guest SSID bị chặn 100% tới Admin vhost/port và `/api/v1/*` | Log API, kết quả probe Guest |
+| **TC-CP2-12** | NMS CRUD mềm, Capability Truth & RADIUS Obs (`CP2-0`) | Tạo/sửa Location & AP (`row_version` cũ → `409`), Archive/Retire (không xóa cứng); xem AP22 Tier 2 & phiên gần đây; quét tĩnh `admin-ui/src/` | AP22 `health_state=UNKNOWN`, nút Tier 2 khóa/ẩn kèm Runbook; bảng phiên tách `lifecycle_state` vs `observation_state`; `0` vendor branching ở frontend | Ảnh UI, log API, output quét |
+| **TC-CP2-13** | Remote Redirect, Dual Allowlist & Audit (`CP2-0`) | Đổi `redirect_after_connect` từ Dashboard AP rồi kết nối AP22 thật; thử `http://`, IP trần, nhét domain marketing vào `allowed_grant_hosts_json` | Publish `campaign_revision` mới bất biến; cả 2 allowlist chặn `http://`/Open Redirect; modal nhắc Snapshot `S1`/`S4` ghi `snapshot_ref` vào `audit_logs` | Ảnh, DB revision & `audit_logs` |
 
 ---
 
@@ -138,6 +141,7 @@ Mọi giá trị nhạy cảm là **placeholder**; giá trị thật lưu ngoài
 
 | Hạng mục DoD | Test liên quan | Kết quả | PO ký |
 | :--- | :--- | :---: | :---: |
+| Dashboard AP NMS (Auth/RBAC, cô lập Guest, Capability Truth, Remote Redirect & Audit) | `TC-CP2-11..13` | ☐ | ☐ |
 | 2 demo chạy thật trên AP22 (2a) | `TC-CP2-01`, `-02` | ☐ | ☐ |
 | Template Engine thay thế Spike (2b) | `TC-CP2-03`, `-10` | ☐ | ☐ |
 | Consent tách mục đích; PII an toàn | `TC-CP2-04..07` | ☐ | ☐ |

@@ -19,11 +19,14 @@ set -euo pipefail
 LAB_IP="<lab-ip>"
 AP22_MGMT_IP="<ap22-mgmt-ip>"
 MGMT_SUBNET="<mgmt-subnet>"
+# CP2-03: Admin edge (Nginx admin vhost). Subnet may host admin workstations only.
+ADMIN_LAN_CIDR="<admin-lan-cidr>"
+ADMIN_HTTPS_PORT="8443"
 # Tuy chon: neu SSH quan tri di qua card NAT/host-only rieng, dat MGMT_IFACE
 # va uu tien rule `in on "$MGMT_IFACE"`. Mac dinh loc theo MGMT_SUBNET.
 MGMT_IFACE="<mgmt-interface>"
 
-for val in "$LAB_IP" "$AP22_MGMT_IP" "$MGMT_SUBNET"; do
+for val in "$LAB_IP" "$AP22_MGMT_IP" "$MGMT_SUBNET" "$ADMIN_LAN_CIDR"; do
   if [[ "$val" == \<*\> ]]; then
     echo "ERROR: Placeholder chua duoc thay the ($val). Hay chay ban sao ngoai repo." >&2
     exit 1
@@ -49,7 +52,7 @@ is_ipv4_or_cidr() {
   return 0
 }
 
-for pair in "LAB_IP=${LAB_IP}" "AP22_MGMT_IP=${AP22_MGMT_IP}" "MGMT_SUBNET=${MGMT_SUBNET}"; do
+for pair in "LAB_IP=${LAB_IP}" "AP22_MGMT_IP=${AP22_MGMT_IP}" "MGMT_SUBNET=${MGMT_SUBNET}" "ADMIN_LAN_CIDR=${ADMIN_LAN_CIDR}"; do
   var_name="${pair%%=*}"
   var_val="${pair#*=}"
   if ! is_ipv4_or_cidr "$var_val"; then
@@ -58,32 +61,43 @@ for pair in "LAB_IP=${LAB_IP}" "AP22_MGMT_IP=${AP22_MGMT_IP}" "MGMT_SUBNET=${MGM
   fi
 done
 
-echo "[1/6] Thiet lap chinh sach mac dinh Fail-Closed..."
+if ! [[ "$ADMIN_HTTPS_PORT" =~ ^[0-9]+$ ]] || (( 10#${ADMIN_HTTPS_PORT} < 1 || 10#${ADMIN_HTTPS_PORT} > 65535 )) \
+  || [[ "$ADMIN_HTTPS_PORT" =~ ^(22|443|1812|1813)$ ]]; then
+  echo "ERROR: ADMIN_HTTPS_PORT khong hop le hoac trung cong da dung (${ADMIN_HTTPS_PORT})." >&2
+  exit 1
+fi
+
+echo "[1/7] Thiet lap chinh sach mac dinh Fail-Closed..."
 sudo ufw --force reset
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
 sudo ufw default deny routed
 
-echo "[2/6] Giu quyen quan tri SSH 22 CHI tu subnet quan tri (chan Guest VLAN)..."
+echo "[2/7] Giu quyen quan tri SSH 22 CHI tu subnet quan tri (chan Guest VLAN)..."
 if [[ "$MGMT_IFACE" != \<*\> && -n "$MGMT_IFACE" ]]; then
   sudo ufw allow in on "$MGMT_IFACE" from "$MGMT_SUBNET" to any port 22 proto tcp comment "SWM-MGMT-SSH"
 else
   sudo ufw allow in from "$MGMT_SUBNET" to "$LAB_IP" port 22 proto tcp comment "SWM-MGMT-SSH"
 fi
 
-echo "[3/6] Mo cong Portal HTTPS 443 va DNS noi bo 53 (TCP/UDP) toi LAB_IP..."
+echo "[3/7] Mo cong Portal HTTPS 443 va DNS noi bo 53 (TCP/UDP) toi LAB_IP..."
 sudo ufw allow in to "$LAB_IP" port 443 proto tcp comment "SWM-PORTAL-HTTPS"
 sudo ufw allow in to "$LAB_IP" port 53 proto tcp comment "SWM-LAB-DNS-TCP"
 sudo ufw allow in to "$LAB_IP" port 53 proto udp comment "SWM-LAB-DNS-UDP"
 
-echo "[4/6] Mo cong RADIUS 1812/1813 CHI tu AP22_MGMT_IP toi LAB_IP..."
+echo "[4/7] Mo cong RADIUS 1812/1813 CHI tu AP22_MGMT_IP toi LAB_IP..."
 sudo ufw allow in from "$AP22_MGMT_IP" to "$LAB_IP" port 1812 proto udp comment "SWM-RADIUS-AUTH"
 sudo ufw allow in from "$AP22_MGMT_IP" to "$LAB_IP" port 1813 proto udp comment "SWM-RADIUS-ACCT"
 
-echo "[5/6] Chan tuong minh PostgreSQL 5432 tren host (defense-in-depth)..."
+echo "[5/7] Cong quan tri Admin HTTPS: chan AP22 truoc, chi mo cho ADMIN_LAN_CIDR, chan phan con lai..."
+sudo ufw deny in from "$AP22_MGMT_IP" to any port "$ADMIN_HTTPS_PORT" proto tcp comment "SWM-DENY-AP22-ADMIN"
+sudo ufw allow in from "$ADMIN_LAN_CIDR" to "$LAB_IP" port "$ADMIN_HTTPS_PORT" proto tcp comment "SWM-ADMIN-HTTPS"
+sudo ufw deny in to any port "$ADMIN_HTTPS_PORT" proto tcp comment "SWM-DENY-ADMIN-OTHERS"
+
+echo "[6/7] Chan tuong minh PostgreSQL 5432 tren host (defense-in-depth)..."
 sudo ufw deny in to any port 5432 proto tcp comment "SWM-DENY-PG-HOST"
 
-echo "[6/6] Bat UFW va in trang thai kiem chung..."
+echo "[7/7] Bat UFW va in trang thai kiem chung..."
 sudo ufw --force enable
 sudo ufw status numbered
 
@@ -92,13 +106,17 @@ cat <<'EOF'
 [LUU Y QUAN TRONG TRUOC KHI DUNG DOCKER ENGINE / CP1-17]
 Docker tu chen rule DNAT/FORWARD trong chain iptables `DOCKER`, co the vuot qua
 chain `INPUT` cua UFW doi voi cac cong publish trong `infra/docker-compose.yml`
-(`443/tcp`, `1812/udp`, `1813/udp`).
+(`443/tcp`, `<admin-https-port>/tcp` mac dinh 8443, `1812/udp`, `1813/udp`).
 De giu Fail-Closed tuyet doi sau khi cai Docker Engine:
 1. Dat `NGINX_BIND_ADDRESS=<lab-ip>` va `RADIUS_BIND_ADDRESS=<lab-ip>` trong `infra/.env` (ngoai repo).
-2. Them rule chan `DOCKER-USER` trong `/etc/ufw/after.rules` (hoac systemd unit), thay placeholder truoc khi ap dung:
+2. Dung mau `infra/host-network/ufw-after-rules-docker-user.template`; chup Snapshot S2/S3 truoc khi ap dung.
+   Them rule chan `DOCKER-USER` trong `/etc/ufw/after.rules` (hoac systemd unit), thay placeholder truoc khi ap dung:
    -A DOCKER-USER -s <ap22-mgmt-ip> -p udp --dport 1812 -j RETURN
    -A DOCKER-USER -s <ap22-mgmt-ip> -p udp --dport 1813 -j RETURN
    -A DOCKER-USER -p udp --dport 1812 -j DROP
    -A DOCKER-USER -p udp --dport 1813 -j DROP
+   -A DOCKER-USER -p tcp -s <ap22-mgmt-ip> -m conntrack --ctorigdstport <admin-https-port> --ctdir ORIGINAL -j DROP
+   -A DOCKER-USER -p tcp -s <admin-lan-cidr> -m conntrack --ctorigdstport <admin-https-port> --ctdir ORIGINAL -j RETURN
+   -A DOCKER-USER -p tcp -m conntrack --ctorigdstport <admin-https-port> --ctdir ORIGINAL -j DROP
    -A DOCKER-USER -j RETURN
 EOF

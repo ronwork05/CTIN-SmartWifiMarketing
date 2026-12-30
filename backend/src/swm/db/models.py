@@ -24,7 +24,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from swm.db.base import Base, UTCDateTime
@@ -41,11 +41,13 @@ from swm.db.enums import (
     CampaignStatus,
     LocationStatus,
     LocationType,
+    MembershipStatus,
     PortalAttemptStatus,
     SessionLifecycleState,
     SessionObservationState,
     SourceChannel,
     TenantStatus,
+    UserStatus,
     enum_values_sql,
 )
 
@@ -57,9 +59,12 @@ __all__ = [
     "Campaign",
     "CampaignRevision",
     "Location",
+    "Membership",
     "NetworkSession",
     "PortalAttempt",
+    "Role",
     "Tenant",
+    "User",
 ]
 
 _NOW = text("now()")
@@ -520,3 +525,102 @@ class AuditLog(Base):
     detail: Mapped[dict[str, Any]] = _json_object()
     correlation_id: Mapped[str | None] = mapped_column(String(128))
     occurred_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, server_default=_NOW)
+
+
+def _default_location_scope() -> dict[str, Any]:
+    return {"all": False, "location_ids": []}
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("email", name="uq_users_email"),
+        Index("uq_users_email_lower", text("lower(email)"), unique=True),
+        CheckConstraint(
+            "length(btrim(email)) > 0 AND email = lower(btrim(email))",
+            name="email_normalized",
+        ),
+        CheckConstraint(_in("status", UserStatus), name="status_valid"),
+        CheckConstraint("auth_version >= 1", name="auth_version_positive"),
+        CheckConstraint("row_version >= 1", name="row_version_positive"),
+    )
+
+    user_id: Mapped[uuid.UUID] = _uuid_pk()
+    email: Mapped[str] = mapped_column(String(254), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="ACTIVE")
+    auth_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default=text("1")
+    )
+    mfa_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    mfa_secret_enc: Mapped[str | None] = mapped_column(Text)
+    last_login_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+    row_version: Mapped[int] = _row_version()
+
+
+class Role(Base):
+    __tablename__ = "roles"
+    __table_args__ = (
+        ForeignKeyConstraint(["tenant_id"], ["tenants.tenant_id"]),
+        UniqueConstraint("tenant_id", "name", name="uq_roles_tenant_name"),
+        Index(
+            "uq_roles_platform_name",
+            "name",
+            unique=True,
+            postgresql_where=text("tenant_id IS NULL"),
+        ),
+        CheckConstraint("length(btrim(name)) > 0", name="name_not_empty"),
+        CheckConstraint("array_position(permissions, NULL) IS NULL", name="permissions_no_nulls"),
+        CheckConstraint("row_version >= 1", name="row_version_positive"),
+    )
+
+    role_id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(255))
+    permissions: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, default=list, server_default=text("ARRAY[]::text[]")
+    )
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+    row_version: Mapped[int] = _row_version()
+
+
+class Membership(Base):
+    __tablename__ = "memberships"
+    __table_args__ = (
+        ForeignKeyConstraint(["tenant_id"], ["tenants.tenant_id"]),
+        ForeignKeyConstraint(["user_id"], ["users.user_id"]),
+        UniqueConstraint("tenant_id", "user_id", name="uq_memberships_tenant_user"),
+        CheckConstraint(_in("status", MembershipStatus), name="status_valid"),
+        CheckConstraint("cardinality(role_ids) >= 1", name="role_ids_non_empty"),
+        CheckConstraint("array_position(role_ids, NULL) IS NULL", name="role_ids_no_nulls"),
+        CheckConstraint("jsonb_typeof(location_scope) = 'object'", name="location_scope_object"),
+        CheckConstraint("auth_version >= 1", name="auth_version_positive"),
+        CheckConstraint("row_version >= 1", name="row_version_positive"),
+        Index("ix_memberships_user_id", "user_id"),
+        Index("ix_memberships_tenant_status", "tenant_id", "status"),
+    )
+
+    membership_id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    role_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)), nullable=False)
+    location_scope: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=_default_location_scope,
+        server_default=text('\'{"all": false, "location_ids": []}\'::jsonb'),
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="ACTIVE")
+    auth_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default=text("1")
+    )
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+    row_version: Mapped[int] = _row_version()

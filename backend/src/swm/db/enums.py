@@ -9,6 +9,7 @@ __all__ = [
     "SESSION_LIFECYCLE_ALLOWED_TRANSITIONS",
     "AccountingEventType",
     "AccountingMatchStatus",
+    "AdminPermission",
     "AnalyticsEventSource",
     "AnalyticsEventStatus",
     "AnalyticsEventType",
@@ -19,11 +20,14 @@ __all__ = [
     "CampaignStatus",
     "LocationStatus",
     "LocationType",
+    "MembershipStatus",
     "PortalAttemptStatus",
     "SessionLifecycleState",
     "SessionObservationState",
     "SourceChannel",
+    "SystemRoleName",
     "TenantStatus",
+    "UserStatus",
     "enum_values_sql",
 ]
 
@@ -152,6 +156,30 @@ class AuditOutcome(StrEnum):
     SUCCESS = "SUCCESS"
     DENIED = "DENIED"
     FAILED = "FAILED"
+
+
+class UserStatus(StrEnum):
+    ACTIVE = "ACTIVE"
+    LOCKED = "LOCKED"
+    DISABLED = "DISABLED"
+
+
+class MembershipStatus(StrEnum):
+    ACTIVE = "ACTIVE"
+    SUSPENDED = "SUSPENDED"
+    REVOKED = "REVOKED"
+
+
+class AdminPermission(StrEnum):
+    NMS_VIEW = "nms.view"
+    NMS_MANAGE = "nms.manage"
+    CAMPAIGN_MANAGE = "campaign.manage"
+    AUDIT_VIEW = "audit.view"
+
+
+class SystemRoleName(StrEnum):
+    TENANT_ADMIN = "tenant_admin"
+    NMS_OPERATOR = "nms_operator"
 
 
 _P = PortalAttemptStatus

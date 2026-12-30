@@ -5,6 +5,7 @@ Implements Planning/04 §1–2 (ADR-003) and enforces INV-2, INV-3, INV-4, INV-5
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
@@ -154,6 +155,38 @@ class EntryContext(BaseModel):
     client_mac: str = Field(..., min_length=1, repr=False)
     client_ip: str | None = None
     vendor_context: Mapping[str, str] = Field(default_factory=dict)
+    redirect_after_connect: str | None = None
+
+    @field_validator("redirect_after_connect")
+    @classmethod
+    def _validate_redirect_after_connect(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        if not stripped:
+            return None
+        if len(stripped) > 2048 or any(
+            ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in stripped
+        ):
+            raise ValueError("redirect_after_connect must not contain whitespace or control chars.")
+        if not stripped.lower().startswith("https://"):
+            raise ValueError("redirect_after_connect must use https://.")
+        try:
+            url = _HTTP_URL_ADAPTER.validate_python(stripped)
+        except ValidationError as exc:
+            raise ValueError("redirect_after_connect must be a valid https:// URL.") from exc
+        if url.scheme != "https" or url.username is not None or url.password is not None:
+            raise ValueError("redirect_after_connect must use https:// without credentials.")
+        if not url.host:
+            raise ValueError("redirect_after_connect must include a hostname.")
+        host_unwrapped = url.host.strip("[]")
+        try:
+            ipaddress.ip_address(host_unwrapped)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("redirect_after_connect must use a domain name, not an IP address.")
+        return stripped
 
     @field_validator("vendor_code")
     @classmethod
