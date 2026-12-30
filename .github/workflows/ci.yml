@@ -1,5 +1,5 @@
 # CTIN Smart WiFi Marketing (SWM) — Continuous Integration Pipeline
-# Decisions: 1A, 2A, 3A, 4A, 5A, 6A, 7A
+# Decisions: 1A, 2A, 3A, 4A, 5A, 6A, 7A + Hybrid stack/lab-infra hygiene (Q3-A)
 #
 # IMPORTANT BOUNDARY (Planning/06 §6, ADR-007):
 #   This CI workflow validates code quality, static invariants (INV-4, INV-5),
@@ -38,6 +38,7 @@ jobs:
       python: ${{ steps.filter.outputs.python }}
       infra: ${{ steps.filter.outputs.infra }}
       containers: ${{ steps.filter.outputs.containers }}
+      docs_governance: ${{ steps.filter.outputs.docs_governance }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -58,6 +59,7 @@ jobs:
               - 'backend/Dockerfile'
               - 'backend/pyproject.toml'
               - 'backend/alembic.ini'
+              - '.yamllint.yml'
               - '.github/workflows/ci.yml'
               - '.gitattributes'
             containers:
@@ -67,6 +69,13 @@ jobs:
               - 'backend/pyproject.toml'
               - 'backend/alembic.ini'
               - '.github/workflows/ci.yml'
+            docs_governance:
+              - '*.md'
+              - '.markdownlint.json'
+              - '.markdownlintignore'
+              - 'Planning/**'
+              - '_ai/**'
+              - '.github/**'
 
   security-and-invariants:
     name: Security & Invariants (INV-4 / INV-5)
@@ -80,7 +89,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Block tracked .env and private key/cert files
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Block tracked .env, TLS key/cert, and _ai/sandbox scratch files
         run: |
           python - <<'PY'
           import re
@@ -93,12 +107,20 @@ jobs:
           )
           files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
           violations = [f for f in files if pattern.search(f)]
-          if violations:
-              print("ERROR: Forbidden tracked file(s) detected (INV-4 / Planning/06 §5.2):", file=sys.stderr)
-              for path in violations:
-                  print(f"  - {path}", file=sys.stderr)
+          sandbox_violations = [
+              f for f in files if f.startswith("_ai/sandbox/") and f != "_ai/sandbox/.gitkeep"
+          ]
+          if violations or sandbox_violations:
+              if violations:
+                  print("ERROR: Forbidden tracked file(s) detected (INV-4 / Planning/06 §5.2):", file=sys.stderr)
+                  for path in violations:
+                      print(f"  - {path}", file=sys.stderr)
+              if sandbox_violations:
+                  print("ERROR: Tracked scratch file(s) detected in _ai/sandbox/:", file=sys.stderr)
+                  for path in sandbox_violations:
+                      print(f"  - {path}", file=sys.stderr)
               sys.exit(1)
-          print(f"OK: Checked {len(files)} tracked file(s); no forbidden .env or TLS key/cert files.")
+          print(f"OK: Checked {len(files)} tracked file(s); no forbidden .env, key/cert, or sandbox files.")
           PY
 
       - name: Check zero vendor branching outside adapters/ (INV-5 / TC-CP1-11)
@@ -106,6 +128,11 @@ jobs:
 
       - name: Check redaction across repository (INV-4 / Planning/06 §5.2)
         run: python infra/scripts/check_redaction.py . --exclude "tests/*" --exclude "Planning/docs/*" --format text
+
+      - name: Lint governed Markdown docs (markdownlint-cli2)
+        run: >-
+          npx --yes markdownlint-cli2@0.17.2 --config .markdownlint.json
+          "*.md" "Planning/00-index.md" "Planning/00-workflow-guide.md" "_ai/live/*.md" ".github/*.md"
 
   python-quality:
     name: Python Lint, Format & Typecheck
@@ -238,13 +265,23 @@ jobs:
         run: pytest -c backend/pyproject.toml tests/integration/test_capability_truth_and_static_checks.py
 
   infra-hygiene:
-    name: Infra Syntax, ShellCheck & Container Validation
+    name: Infra Syntax, Yamllint, ShellCheck, Hadolint & Container Validation
     needs: changes
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Yamllint
+        run: |
+          python -m pip install --no-cache-dir yamllint==1.35.1
+          yamllint -c .yamllint.yml .
 
       - name: Check LF line endings on shell scripts and templates
         shell: bash
@@ -276,6 +313,18 @@ jobs:
           set -euo pipefail
           mapfile -t scripts < <(find infra -type f \( -name '*.sh' -o -name '*.sh.template' \) | sort)
           shellcheck --severity=warning "${scripts[@]}"
+
+      - name: Run Hadolint on Backend Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: backend/Dockerfile
+          failure-threshold: error
+
+      - name: Run Hadolint on FreeRADIUS Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: infra/freeradius/Dockerfile
+          failure-threshold: error
 
       - name: Validate Docker Compose config
         run: docker compose -f infra/docker-compose.yml config -q

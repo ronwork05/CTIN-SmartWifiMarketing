@@ -1,10 +1,11 @@
 # CTIN Smart WiFi Marketing (SWM) — Constitutional Rules (`AGENTS.md`)
 
-> **Status:** Active Baseline v2.0 (Clean-Slate Rebuild) · **Scope:** Entire repository (`always_on`)
-> **Canonical Sources:** `README.md`, `Planning/00-index.md`, `Planning/00-workflow-guide.md`, `Planning/00..09`, `ADR-001..ADR-012`, `Planning/checkpoints/checkpoint-1-execution-plan.md`, `Planning/checkpoints/cp1-acceptance-packet.md`.
+**Status:** Active Baseline v2.0 (Clean-Slate Rebuild) · **Scope:** Entire repository (`always_on`)  
+**Canonical Sources:** `README.md`, `Planning/00-index.md`, `Planning/00-workflow-guide.md`, `Planning/00..09`, `ADR-001..ADR-012`, `Planning/checkpoints/checkpoint-1-execution-plan.md`, `Planning/checkpoints/cp1-acceptance-packet.md`.
 
 > [!IMPORTANT]
 > **Session Bootstrap (Tiered Reading):** Before taking any action, read and strictly follow [`_ai/live/rules.md`](./_ai/live/rules.md). Start every session by reading only these 3 bootstrap files:
+>
 > 1. [`Planning/00-index.md`](./Planning/00-index.md)
 > 2. [`_ai/live/handoff.md`](./_ai/live/handoff.md)
 > 3. [`_ai/live/active-task.md`](./_ai/live/active-task.md)

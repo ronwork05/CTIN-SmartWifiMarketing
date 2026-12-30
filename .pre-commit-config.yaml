@@ -1,7 +1,9 @@
-# CTIN Smart WiFi Marketing (SWM) — Fast Local Pre-Commit Hooks
-# Decisions: 1A, 2A, 3A, 4A (keeps pre-commit < 5s; mypy & pytest run in CI).
+# CTIN Smart WiFi Marketing (SWM) — Hybrid Pre-Commit Hooks (Tier 1 + Tier 2)
+# Preserves all SWM invariants/Ruff hooks and merges stack/lab-infra hygiene checks.
 # Install:   pre-commit install
 # Run all:   pre-commit run --all-files
+# On Windows without Docker daemon running:
+#   SKIP=hadolint-docker pre-commit run --all-files
 
 minimum_pre_commit_version: "4.0.0"
 
@@ -26,6 +28,18 @@ repos:
       - id: detect-private-key
         exclude: ^(tests/|Planning/docs/)
 
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: v0.17.2
+    hooks:
+      - id: markdownlint-cli2
+        args: ["--config", ".markdownlint.json"]
+        exclude: ^(_ai/archive/|_ai/sandbox/|\.agents/|Planning/docs/|Planning/0[0-9]-|Planning/checkpoints/checkpoint-1-execution-plan\.md$|Planning/checkpoints/cp1-acceptance-packet\.md$|infra/)
+
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.8
     hooks:
@@ -36,8 +50,36 @@ repos:
         args: ["--config=backend/pyproject.toml"]
         files: ^(backend/|tests/|infra/scripts/).*\.py$
 
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.35.1
+    hooks:
+      - id: yamllint
+        args: ["-c", ".yamllint.yml"]
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.10.0.1
+    hooks:
+      - id: shellcheck
+        files: \.(sh|sh\.template)$
+        args: ["--severity=warning"]
+
+  # Requires Docker daemon locally (runs cleanly on GitHub Actions ubuntu-latest).
+  # On Windows without Docker running: SKIP=hadolint-docker pre-commit run --all-files
+  - repo: https://github.com/hadolint/hadolint
+    rev: v2.12.0
+    hooks:
+      - id: hadolint-docker
+        args: ["--failure-threshold", "error"]
+
   - repo: local
     hooks:
+      - id: forbid-ai-sandbox
+        name: Block committing scratch files in _ai/sandbox/
+        language: fail
+        entry: "Commit blocked: _ai/sandbox/ is for local scratch files only (only _ai/sandbox/.gitkeep may be tracked)."
+        files: ^_ai/sandbox/
+        exclude: ^_ai/sandbox/\.gitkeep$
+
       - id: swm-forbid-env-and-key-files
         name: Block real .env and TLS key/cert files (INV-4 / Planning/06 §5.2)
         language: fail
