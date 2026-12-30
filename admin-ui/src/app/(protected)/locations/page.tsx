@@ -1,12 +1,5 @@
-import { PendingModuleNotice } from "@/components/shell/PendingModuleNotice";
+import { LocationsManager } from "@/components/nms/LocationsManager";
 
 export default function LocationsPage() {
-  return (
-    <PendingModuleNotice
-      title="Locations"
-      description="Soft CRUD location hierarchy (Site, Building, Floor, Zone) with optimistic locking."
-      ownerTask="CP2-05"
-      requiredPermission="nms.view"
-    />
-  );
+  return <LocationsManager />;
 }
