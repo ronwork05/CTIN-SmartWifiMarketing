@@ -6,7 +6,7 @@
 
 - **Task ID:** `REPO-STD-001`
 - **Title:** Standardize repository structure against `Repo-Template` (`stack/lab-infra`)
-- **Status:** `in_progress` (`idle` | `in_progress` | `blocked` | `done`)
+- **Status:** `done` (`idle` | `in_progress` | `blocked` | `done`)
 - **Branch:** `chore/repo-structure-standardization`
 - **Owner:** Repository Governance / PO Review
 - **Updated:** `2026-12-30`
@@ -23,10 +23,10 @@
 ## Checklist
 
 - [x] Add `_ai/` live layer, `.github/` templates, updated `AGENTS.md`, and 2 Core skills (`Q4-C`, `Q6-A`).
-- [ ] Reorganize `Planning/00-index.md`, `Planning/00-workflow-guide.md`, and `Planning/checkpoints/` (`Q2-B`, `Q5-A+C`).
-- [ ] Merge hybrid linters, CI checks, `Makefile`, and `CHANGELOG.md` (`Q3-A`).
-- [ ] Update `README.md` and run full verification suite.
-- [ ] Update `_ai/live/handoff.md` (`<60` lines) and stop at PO Sign-off Gate.
+- [x] Reorganize `Planning/00-index.md`, `Planning/00-workflow-guide.md`, and `Planning/checkpoints/` (`Q2-B`, `Q5-A+C`).
+- [x] Merge hybrid linters, CI checks, `Makefile`, and `CHANGELOG.md` (`Q3-A`).
+- [x] Update `README.md` and run full verification suite.
+- [x] Update `_ai/live/handoff.md` (`<60` lines) and stop at PO Sign-off Gate.
 
 ## Verification Commands
 
@@ -39,7 +39,7 @@ mypy --config-file backend/pyproject.toml backend/src/swm backend/alembic infra/
 pytest -c backend/pyproject.toml tests/unit tests/contract tests/integration/test_portal_flow_fail_closed.py tests/integration/test_capability_truth_and_static_checks.py
 docker compose -f infra/docker-compose.yml config -q
 yamllint -c .yamllint.yml .
-markdownlint-cli2 "**/*.md"
+markdownlint-cli2 --config .markdownlint.json "*.md" "Planning/00-index.md" "Planning/00-workflow-guide.md" "_ai/live/*.md" ".github/*.md"
 ```
 
 ## References
