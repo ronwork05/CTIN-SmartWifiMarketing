@@ -9,7 +9,7 @@
 | **Ngày lập** | `2026-12-16` |
 | **Trạng thái** | `Đã duyệt` |
 | **Chiến lược khởi tạo** | **Clean-Slate Rebuild (First-Principles Reset)** — Thiết kế và xây mới từ con số 0 |
-| **Tài liệu liên quan** | [README](./README.md) · [01](./01-enterprise-architecture-and-roadmap.md) · [02](./02-system-architecture.md) · [03](./03-system-design-document.md) · [04](./04-hardware-abstraction-and-adapter-spec.md) · [05](./05-data-and-analytics-model.md) · [08](./08-architecture-decision-records.md) |
+| **Tài liệu liên quan** | [00-index](./00-index.md) · [01](./01-enterprise-architecture-and-roadmap.md) · [02](./02-system-architecture.md) · [03](./03-system-design-document.md) · [04](./04-hardware-abstraction-and-adapter-spec.md) · [05](./05-data-and-analytics-model.md) · [08](./08-architecture-decision-records.md) |
 
 > **Cập nhật đồng bộ Giai đoạn 3:** Tech Stack (mục `A5`) đã được chính thức chốt theo **Stack Option 1** tại [03-system-design-document.md](./03-system-design-document.md) và [08-architecture-decision-records.md](./08-architecture-decision-records.md) (`ADR-011`, `ADR-012`).
 

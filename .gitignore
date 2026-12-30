@@ -55,3 +55,17 @@ out/
 *.swp
 .DS_Store
 Thumbs.db
+
+# AI local scratchpad (keep directory via .gitkeep only)
+_ai/sandbox/*
+!_ai/sandbox/.gitkeep
+
+# External reference material (not tracked)
+references/
+
+# Docker & Lab-Infra local artifacts
+docker-compose.override.yml
+.docker/
+*.pcap
+*.pcapng
+lab-artifacts/

@@ -1,11 +1,18 @@
 # CTIN Smart WiFi Marketing (SWM) — Constitutional Rules (`AGENTS.md`)
 
-> **Status:** Active Baseline v2.0 (Clean-Slate Rebuild) · **Scope:** Entire repository (`always_on`)
-> **Canonical Sources:** `README.md`, `Planning/README.md`, `Planning/00..09`, `ADR-001..ADR-012`, `Planning/checkpoint-1-execution-plan.md`, `Planning/cp1-acceptance-packet.md`.
+**Status:** Active Baseline v2.0 (Clean-Slate Rebuild) · **Scope:** Entire repository (`always_on`)
+**Canonical Sources:** `README.md`, `Planning/00-index.md`, `Planning/00-workflow-guide.md`, `Planning/00..09`, `ADR-001..ADR-012`, `Planning/checkpoints/checkpoint-1-execution-plan.md`, `Planning/checkpoints/cp1-acceptance-packet.md`.
+
+> [!IMPORTANT]
+> **Session Bootstrap (Tiered Reading):** Before taking any action, read and strictly follow [`_ai/live/rules.md`](./_ai/live/rules.md). Start every session by reading only these 3 bootstrap files:
+>
+> 1. [`Planning/00-index.md`](./Planning/00-index.md)
+> 2. [`_ai/live/handoff.md`](./_ai/live/handoff.md)
+> 3. [`_ai/live/active-task.md`](./_ai/live/active-task.md)
 
 ## 1. Constitutional Supremacy (Precedence Rule)
 
-1. `Planning/` (`README.md`, `00..09`, `ADR-001..012`) and this `AGENTS.md` file ALWAYS override every imported agent persona, skill, template, or example (including `.agents/agency-agents/skills/*`) whenever any conflict arises.
+1. `Planning/` (`00-index.md`, `00..09`, `ADR-001..012`) and this `AGENTS.md` file ALWAYS override every imported agent persona, skill, template, or example (including `.agents/agency-agents/skills/*` and `_ai/*`) whenever any conflict arises.
 2. Historical docs under `Planning/docs/` are strictly read-only references and are NOT the active design baseline.
 3. No agent may invent or fabricate unmeasured Lab values (`A-LAB-01..06`, AP22 `HTML_FORM_POST` parameters). Keep unverified items labeled `Open` or `UNKNOWN`.
 
@@ -35,6 +42,7 @@ Only one designated role owns writes for each surface at a time; cross-surface e
   - `agency-devops-automator` — CI/CD workflows, container/ops automation, and rollback tooling.
   - `agency-git-workflow-master` — Branch/commit hygiene guidance only (no unilateral merge/tag/push).
   - `agency-backend-architect` — `backend/src/swm/` modular monolith & `VendorAdapter` architecture.
+  - `agency-software-architect` — System-level architecture boundaries, domain modeling, and ADR trade-off analysis.
   - `agency-security-architect` — `INV-2` threat modeling, trust boundaries, and security architecture reviews.
   - `agency-privacy-engineer` — `INV-4` PII classification, consent enforcement, retention, and redaction controls.
   - `agency-database-optimizer` — PostgreSQL 16 schema indexing, query plans, and Alembic migration performance.
@@ -44,8 +52,8 @@ Only one designated role owns writes for each surface at a time; cross-surface e
 
 ### 4.2 Reviewer vs Executor Separation
 
-- `Code Reviewer` and `Evidence Collector` are strictly read-only reviewers/packagers.
-- Reviewers audit diffs, verify evidence, and package checklists; they NEVER execute merges, tags, pushes, or sign off on behalf of PO in `Planning/06-lab-test-matrix-and-acceptance.md` §6.1 (or §6.2/§6.3).
+- `Code Reviewer`, `Evidence Collector`, and `Reality Checker` (`agency-reality-checker`) are strictly read-only reviewers/verifiers/packagers.
+- Reviewers audit diffs, verify evidence, challenge readiness claims, and package checklists; they NEVER execute merges, tags, pushes, or sign off on behalf of PO in `Planning/06-lab-test-matrix-and-acceptance.md` §6.1 (or §6.2/§6.3).
 
 ## 5. PO Sign-off Gate
 

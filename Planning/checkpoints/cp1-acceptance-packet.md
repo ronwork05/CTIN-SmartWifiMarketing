@@ -6,10 +6,10 @@
 | **Trạng thái** | **`APPROVED & SIGNED OFF BY PO (2026-12-24) — CP1 COMPLETED`** |
 | **Ngày hoàn tất gói nghiệm thu** | `2026-12-24` |
 | **Nhánh Git / Base Commit** | `feat/cp1-group-5` → `main` *(base `95b4972` → merge `127e84f` / `1cc99aa`; gắn tag `v0.1.0-cp1` ngày `2026-12-29` tại `dd6a210` sau gói post-CP1 hygiene)* |
-| **Nguồn chuẩn** | [06-lab-test-matrix-and-acceptance.md](./06-lab-test-matrix-and-acceptance.md) §6.1 · [checkpoint-1-execution-plan.md](./checkpoint-1-execution-plan.md) · [07-snapshot-rollback-and-recovery-strategy.md](./07-snapshot-rollback-and-recovery-strategy.md) · [08-architecture-decision-records.md](./08-architecture-decision-records.md) (`ADR-007`) |
+| **Nguồn chuẩn** | [06-lab-test-matrix-and-acceptance.md](../06-lab-test-matrix-and-acceptance.md) §6.1 · [checkpoint-1-execution-plan.md](./checkpoint-1-execution-plan.md) · [07-snapshot-rollback-and-recovery-strategy.md](../07-snapshot-rollback-and-recovery-strategy.md) · [08-architecture-decision-records.md](../08-architecture-decision-records.md) (`ADR-007`) |
 | **Người ký duyệt duy nhất** | **PO / Researcher** (tuyệt đối **không** tự đánh dấu ký thay PO trong `06`) |
 
-> **Xác nhận hoàn tất CP1 (`PO Signed-off 2026-12-24`):** Toàn bộ **27/27 task CP1** và **12/12 Test Cases (`TC-CP1-01..12`)** trên phần cứng thật **HPE Instant On AP22 (FW `3.4.2.0`)** đã được PO rà soát và ký duyệt tại [06-lab-test-matrix-and-acceptance.md](./06-lab-test-matrix-and-acceptance.md) §6.1. PO phê duyệt `commit`, `push`, `merge main` và nâng Pre-Sign-off `S1..S4` lên **`Golden = Y`** *(đã gắn tag `v0.1.0-cp1` ngày `2026-12-29` tại `dd6a210` sau gói post-CP1 hygiene)*.
+> **Xác nhận hoàn tất CP1 (`PO Signed-off 2026-12-24`):** Toàn bộ **27/27 task CP1** và **12/12 Test Cases (`TC-CP1-01..12`)** trên phần cứng thật **HPE Instant On AP22 (FW `3.4.2.0`)** đã được PO rà soát và ký duyệt tại [06-lab-test-matrix-and-acceptance.md](../06-lab-test-matrix-and-acceptance.md) §6.1. PO phê duyệt `commit`, `push`, `merge main` và nâng Pre-Sign-off `S1..S4` lên **`Golden = Y`** *(đã gắn tag `v0.1.0-cp1` ngày `2026-12-29` tại `dd6a210` sau gói post-CP1 hygiene)*.
 
 ---
 
@@ -60,7 +60,7 @@
 
 ## 4. Hạng mục Mở / Ngoại lệ Chuyển tiếp Sang Giai đoạn Sau
 
-1. **`A-LAB-01` (Tagged Guest VLAN `<guest-vlan-id>`):** PO đã duyệt `Closed — Deferred` ngày `2026-12-23` (CP1 Lab dùng `AP-NAT + Restricted + UFW + DOCKER-USER`). Bắt buộc đánh giá & triển khai Tagged Guest VLAN **trước `Test Small Size`** ([09-risks-assumptions-and-open-items.md](./09-risks-assumptions-and-open-items.md) §2, §4).
+1. **`A-LAB-01` (Tagged Guest VLAN `<guest-vlan-id>`):** PO đã duyệt `Closed — Deferred` ngày `2026-12-23` (CP1 Lab dùng `AP-NAT + Restricted + UFW + DOCKER-USER`). Bắt buộc đánh giá & triển khai Tagged Guest VLAN **trước `Test Small Size`** ([09-risks-assumptions-and-open-items.md](../09-risks-assumptions-and-open-items.md) §2, §4).
 2. **`R-01` (Android 16 CNA WebView):** WebView CNA mặc định trên Android 16 chỉ tin System CA; khi dùng Local Lab Root CA cần chạm `CONTINUE ANYWAY VIA BROWSER` → Chrome. Môi trường Production dùng CA công cộng sẽ không gặp bước này.
 3. **`A-LAB-05` & `A-LAB-06`:** Đã **`Closed`** ngày `2026-12-24` sau xác minh thực nghiệm AP22 FW `3.4.2.0` (`TC-CP1-08` `18/18` PASS, `HTML_FORM_POST`, `Message-Authenticator`, `Session-Timeout=900`, `Start/Stop`, Private Network Mode/CoA `UNSUPPORTED`).
 4. **Local Lab Root CA (`3/3` OS):** Đã hoàn tất cài đặt & xác minh trên Windows, iOS, Android (`evidence/cp1/2026-12-24-ca-3os/`).

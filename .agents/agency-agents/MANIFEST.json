@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "generated_at_utc": "2026-12-29T06:16:45Z",
-  "selection_policy": "PO Approved — 6 Core + 8 Extended active (14 total)",
+  "selection_policy": "PO Approved — 8 Core + 8 Extended active (16 total; 6 SWM Core + 2 Repo-Template Core + 8 SWM Extended)",
   "upstream": {
     "repository": "msitarzewski/agency-agents",
     "tree_sha": "fd23acfd643df79c208da537d94a2ba7afc1fe6a"
@@ -9,7 +9,7 @@
   "constitution_file": "AGENTS.md",
   "skills_registry": ".agents/skills.json",
   "governance_rules": {
-    "constitutional_supremacy": "Planning/ (README.md, 00..09, ADR-001..012) and AGENTS.md always override imported agent personas.",
+    "constitutional_supremacy": "Planning/ (00-index.md, 00..09, ADR-001..012) and AGENTS.md always override imported agent personas.",
     "invariants": [
       "INV-1",
       "INV-2",
@@ -18,7 +18,7 @@
       "INV-5"
     ],
     "single_write_owner_per_surface": "Network Engineer (network/AP22) != SRE (VM/container/rollback) != Data Engineer (DB/ETL) != Frontend Developer (UI code).",
-    "reviewer_vs_executor_separation": "Code Reviewer audits diffs and Evidence Collector verifies/packages evidence strictly read-only; never self-merge, self-tag, self-push, or sign off on behalf of PO in Planning/06-lab-test-matrix-and-acceptance.md §6.1–6.3.",
+    "reviewer_vs_executor_separation": "Code Reviewer, Evidence Collector, and Reality Checker verify/audit strictly read-only; never self-merge, self-tag, self-push, or sign off on behalf of PO in Planning/06-lab-test-matrix-and-acceptance.md §6.1–6.3.",
     "redaction_policy": "Zero --exclude exemptions for .agents/ in check_redaction.py; sanitize upstream sample strings directly.",
     "timestamps": "UTC",
     "identity_separation": "Never merge Device Visits (client_mac_hash) with Returning Lead (identifier_hash)."
@@ -126,6 +126,36 @@
       "status": "active",
       "role_class": "executor_or_architect",
       "write_surface": "PostgreSQL 16 schema indexing, query plans, and Alembic migration performance",
+      "sanitizations": []
+    },
+    {
+      "slug": "agency-software-architect",
+      "role": "Software Architect",
+      "division": "engineering",
+      "upstream_path": "engineering/engineering-software-architect.md",
+      "installed_path": ".agents/agency-agents/skills/agency-software-architect/SKILL.md",
+      "upstream_sha256": "3601493b5ebf1236c6f07e861c4abdeda2e8aff38bebb7cd5aa2be5c498bb757",
+      "installed_sha256": "26c47109e84897a2d330519e955162392002f98508673b69f586a59dae1dded2",
+      "installed_bytes": 7289,
+      "tier": "Core",
+      "status": "active",
+      "role_class": "executor_or_architect",
+      "write_surface": "System-level architecture boundaries, domain modeling, and ADR trade-off analysis",
+      "sanitizations": []
+    },
+    {
+      "slug": "agency-reality-checker",
+      "role": "Reality Checker",
+      "division": "testing",
+      "upstream_path": "testing/testing-reality-checker.md",
+      "installed_path": ".agents/agency-agents/skills/agency-reality-checker/SKILL.md",
+      "upstream_sha256": "668d96fb153fa31d42ca9ae9bd1a07173402cb5e736f3087a956e4859b5e366a",
+      "installed_sha256": "f40f966918322eb27c950eaf9b5da93f9611a2a2e98494addde5330feecb90b5",
+      "installed_bytes": 11654,
+      "tier": "Core",
+      "status": "active",
+      "role_class": "reviewer_readonly",
+      "write_surface": "Read-only evidence-based readiness certification and DoD verification only",
       "sanitizations": []
     }
   ],

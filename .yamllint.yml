@@ -1,0 +1,26 @@
+---
+extends: default
+
+ignore: |
+  .git/
+  .venv/
+  _ai/archive/
+  _ai/sandbox/
+  .agents/
+  Planning/docs/
+
+rules:
+  new-lines: disable
+  line-length:
+    max: 140
+    level: warning
+  document-start: disable
+  truthy:
+    allowed-values: ["true", "false", "on", "off"]
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: disable
+  indentation:
+    spaces: 2
+    indent-sequences: consistent
