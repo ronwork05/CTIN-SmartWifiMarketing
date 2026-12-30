@@ -121,7 +121,7 @@ flowchart TB
     end
 
     subgraph NET["Mạng Lab"]
-        AP22["HPE Instant On AP22 - SSID CTIN-Lab-DemoBasic, CTIN-Lab-DemoAdvanced"]
+        AP22["HPE Instant On AP22 - SSID #CTIN-Lab-DemoBasic, #CTIN-Lab-DemoAdvanced"]
         SW["Switch: Tagged Guest VLAN guest-vlan-id"]
         FWL["Firewall hoặc UFW: ACL 2 lớp"]
         CLOUD["HPE Instant On Cloud Portal: quản trị AP22"]

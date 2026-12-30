@@ -743,7 +743,7 @@ async def test_freeradius_payload_normalization_and_no_raw_mac_leakage() -> None
                 "User-Name": str(attempt_id),
                 "Event-Timestamp": int(ts.timestamp()),
                 "Calling-Station-Id": raw_client_mac,
-                "Called-Station-Id": f"{raw_ap_mac}:CTIN-Lab-DemoBasic",
+                "Called-Station-Id": f"{raw_ap_mac}:#CTIN-Lab-DemoBasic",
                 "Framed-IP-Address": "198.51.100.25",
                 "NAS-IP-Address": "198.51.100.1",
                 "Acct-Input-Gigawords": 1,

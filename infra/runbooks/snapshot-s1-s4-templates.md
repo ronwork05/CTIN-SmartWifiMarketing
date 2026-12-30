@@ -52,8 +52,8 @@ swm-<asset>-<cp>-<YYYYMMDD>-<HHMM>Z-<nn>
 
 | Hạng mục cấu hình trên Cloud Portal | Giá trị / Placeholder | Trạng thái ảnh chụp | Ghi chú |
 | :--- | :--- | :---: | :--- |
-| Guest SSID 1 (`DemoBasic`) | `CTIN-Lab-DemoBasic` | ☐ | Gắn Guest VLAN `<guest-vlan-id>` |
-| Guest SSID 2 (`DemoAdvanced`) | `CTIN-Lab-DemoAdvanced` | ☐ | Dùng từ CP2 (hoặc cấu hình sẵn ở Lab) |
+| Guest SSID 1 (`DemoBasic`) | `#CTIN-Lab-DemoBasic` | ☐ | Gắn Guest VLAN `<guest-vlan-id>` |
+| Guest SSID 2 (`DemoAdvanced`) | `#CTIN-Lab-DemoAdvanced` | ☐ | Dùng từ CP2 (hoặc cấu hình sẵn ở Lab) |
 | Guest Portal Type | `External` | ☐ | Trỏ `https://<portal-domain>/portal` |
 | Allowed Domains (Walled Garden) | `<portal-domain>`, `captive-2022.aio.cloudauth.net` (tối thiểu) | ☐ | Tắt mọi bypass/Fail-Open |
 | External RADIUS Auth Server | `<lab-ip>` · `UDP 1812` · Secret ref: `<vault://radius-secret-cp1>` | ☐ | Không ghi shared secret thật |

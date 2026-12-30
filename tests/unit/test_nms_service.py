@@ -109,7 +109,7 @@ async def test_get_by_binding_resolves_server_authoritative_context() -> None:
     ctx = await registry.get_by_binding(
         vendor_code="  HPE_INSTANT_ON  ",
         ap_identifier=f" {SEED_AP_IDENTIFIER} ",
-        ssid="CTIN-Lab-DemoBasic",
+        ssid="#CTIN-Lab-DemoBasic",
         ap_mac_hash=SEED_AP_MAC_HASH,
     )
 
@@ -118,7 +118,7 @@ async def test_get_by_binding_resolves_server_authoritative_context() -> None:
     assert ctx.ap_id == SEED_AP22_ID
     assert ctx.vendor_code == "hpe_instant_on"
     assert ctx.allowed_grant_hosts == ("captive-2022.aio.cloudauth.net",)
-    assert ctx.resolved_ssid == "CTIN-Lab-DemoBasic"
+    assert ctx.resolved_ssid == "#CTIN-Lab-DemoBasic"
     assert ctx.location_path == (SEED_LOCATION_ID,)
     assert ctx.effective_timezone == "Asia/Ho_Chi_Minh"
     assert ctx.ap_groups == ("store-front",)
@@ -215,7 +215,7 @@ async def test_get_by_entry_context_ignores_spoofed_authority_and_never_logs_raw
         entry = EntryContext(
             vendor_code=SEED_AP_VENDOR_CODE,
             ap_identifier=SEED_AP_IDENTIFIER,
-            ssid="CTIN-Lab-DemoAdvanced",
+            ssid="#CTIN-Lab-DemoAdvanced",
             client_mac=raw_client_mac,
             client_ip="192.0.2.10",
             vendor_context={

@@ -177,7 +177,7 @@ def make_hpe_query(
     *,
     cmd: str = "login",
     mac: str = SYNTHETIC_CLIENT_MAC,
-    network: str = "CTIN-Lab-DemoBasic",
+    network: str = "#CTIN-Lab-DemoBasic",
     ip: str = SYNTHETIC_CLIENT_IP,
     apmac: str = SYNTHETIC_AP_MAC,
     site: str = SEED_AP_IDENTIFIER,

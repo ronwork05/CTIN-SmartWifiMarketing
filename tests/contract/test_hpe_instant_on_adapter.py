@@ -43,7 +43,7 @@ def _valid_ap22_query(**overrides: str) -> dict[str, str]:
     base = {
         "cmd": "login",
         "mac": _SYNTHETIC_CLIENT_MAC,
-        "network": "CTIN-Lab-DemoBasic",
+        "network": "#CTIN-Lab-DemoBasic",
         "ip": _SYNTHETIC_CLIENT_IP,
         "apmac": _SYNTHETIC_AP_MAC,
         "site": "ctin-lab-site-01",
@@ -175,7 +175,7 @@ def test_parse_entry_normalizes_mac_formats_and_ipv6(
     assert ctx.client_mac == "02:00:00:00:00:11"
     assert ctx.client_ip == "2001:db8::10"
     assert ctx.ap_identifier == "ctin-lab-site-01"
-    assert ctx.ssid == "CTIN-Lab-DemoBasic"
+    assert ctx.ssid == "#CTIN-Lab-DemoBasic"
 
 
 @pytest.mark.parametrize(

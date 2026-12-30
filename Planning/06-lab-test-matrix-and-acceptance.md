@@ -25,7 +25,7 @@ Mọi giá trị nhạy cảm là **placeholder**; giá trị thật lưu ngoài
 | Firmware | `3.4.2.0` | Đã xác minh |
 | Serial / MAC | `S/N: <redacted>`, `Eth MAC: A8:BA:25:XX:XX:XX` | Che |
 | Quản trị | HPE Instant On Cloud Portal; Guest Portal `Type: External` | Đã xác minh |
-| SSID Lab | `CTIN-Lab-DemoBasic`, `CTIN-Lab-DemoAdvanced` | Cấu hình |
+| SSID Lab | `#CTIN-Lab-DemoBasic`, `#CTIN-Lab-DemoAdvanced` | Cấu hình |
 | Guest VLAN | `ap-nat` (CP1 Lab: AP-NAT + `Restricted` — PO duyệt `2026-12-23`; Tagged `<guest-vlan-id>` dời sang trước `Test Small Size`) | `A-LAB-01` (`Deferred`) |
 | Switch/Firewall | ACL 2 lớp theo [02](./02-system-architecture.md) §5.1 | Đã xác minh (`A-LAB-05` `Closed`, `TC-CP1-08` `18/18` PASS) |
 | NTP | `Etc/UTC`, đồng bộ | Bắt buộc |
@@ -132,7 +132,7 @@ Mọi giá trị nhạy cảm là **placeholder**; giá trị thật lưu ngoài
 | RADIUS Auth/Acct; Control/Data separation | `TC-CP1-07` | ☑ PASS | ☑ `2026-12-24` |
 | Log `UTC ±5s` + Snapshot Rollback | `TC-CP1-12` | ☑ PASS | ☑ `2026-12-24` |
 
-> **Xác nhận PO Sign-off CP1:** PO đã rà soát và ký duyệt nghiệm thu CP1 ngày `2026-12-24` (chi tiết tại [cp1-acceptance-packet.md](./cp1-acceptance-packet.md); đã nâng Pre-Sign-off `S1..S4` lên `Golden = Y`; chưa gắn tag CP1).
+> **Xác nhận PO Sign-off CP1:** PO đã rà soát và ký duyệt nghiệm thu CP1 ngày `2026-12-24` (chi tiết tại [cp1-acceptance-packet.md](./cp1-acceptance-packet.md); đã nâng Pre-Sign-off `S1..S4` lên `Golden = Y`; đã gắn tag `v0.1.0-cp1` ngày `2026-12-29` tại `dd6a210` sau gói post-CP1 hygiene).
 
 ### 6.2. CP2
 

@@ -5,11 +5,11 @@
 | **Mã tài liệu** | `SWM-CP1-ACCEPTANCE-PACKET` |
 | **Trạng thái** | **`APPROVED & SIGNED OFF BY PO (2026-12-24) — CP1 COMPLETED`** |
 | **Ngày hoàn tất gói nghiệm thu** | `2026-12-24` |
-| **Nhánh Git / Base Commit** | `feat/cp1-group-5` → `main` *(base `95b4972`, chưa gắn tag CP1)* |
+| **Nhánh Git / Base Commit** | `feat/cp1-group-5` → `main` *(base `95b4972` → merge `127e84f` / `1cc99aa`; gắn tag `v0.1.0-cp1` ngày `2026-12-29` tại `dd6a210` sau gói post-CP1 hygiene)* |
 | **Nguồn chuẩn** | [06-lab-test-matrix-and-acceptance.md](./06-lab-test-matrix-and-acceptance.md) §6.1 · [checkpoint-1-execution-plan.md](./checkpoint-1-execution-plan.md) · [07-snapshot-rollback-and-recovery-strategy.md](./07-snapshot-rollback-and-recovery-strategy.md) · [08-architecture-decision-records.md](./08-architecture-decision-records.md) (`ADR-007`) |
 | **Người ký duyệt duy nhất** | **PO / Researcher** (tuyệt đối **không** tự đánh dấu ký thay PO trong `06`) |
 
-> **Xác nhận hoàn tất CP1 (`PO Signed-off 2026-12-24`):** Toàn bộ **27/27 task CP1** và **12/12 Test Cases (`TC-CP1-01..12`)** trên phần cứng thật **HPE Instant On AP22 (FW `3.4.2.0`)** đã được PO rà soát và ký duyệt tại [06-lab-test-matrix-and-acceptance.md](./06-lab-test-matrix-and-acceptance.md) §6.1. PO phê duyệt `commit`, `push`, `merge main` và nâng Pre-Sign-off `S1..S4` lên **`Golden = Y`** *(chưa gắn tag CP1)*.
+> **Xác nhận hoàn tất CP1 (`PO Signed-off 2026-12-24`):** Toàn bộ **27/27 task CP1** và **12/12 Test Cases (`TC-CP1-01..12`)** trên phần cứng thật **HPE Instant On AP22 (FW `3.4.2.0`)** đã được PO rà soát và ký duyệt tại [06-lab-test-matrix-and-acceptance.md](./06-lab-test-matrix-and-acceptance.md) §6.1. PO phê duyệt `commit`, `push`, `merge main` và nâng Pre-Sign-off `S1..S4` lên **`Golden = Y`** *(đã gắn tag `v0.1.0-cp1` ngày `2026-12-29` tại `dd6a210` sau gói post-CP1 hygiene)*.
 
 ---
 
@@ -70,6 +70,6 @@
 
 ## 5. Xác nhận Cổng Dừng PO (ĐÃ KÝ DUYỆT)
 
-- **Quyết định PO:** ☑ Phê duyệt CP1 (mở khóa CP2, cho phép `merge main` & nâng `S1..S4` lên `Golden = Y`; chưa gắn tag CP1) | ☐ Yêu cầu bổ sung
+- **Quyết định PO:** ☑ Phê duyệt CP1 (mở khóa CP2, cho phép `merge main` & nâng `S1..S4` lên `Golden = Y`; đã gắn tag `v0.1.0-cp1` ngày `2026-12-29`) | ☐ Yêu cầu bổ sung
 - **Ngày ký:** `2026-12-24`
-- **Ghi chú PO:** `PO đã rà soát & ký duyệt CP1 ngày 2026-12-24; cho phép commit, push, merge main và nâng snapshot lên Golden = Y (chưa gắn tag CP1).`
+- **Ghi chú PO:** `PO đã rà soát & ký duyệt CP1 ngày 2026-12-24; cho phép commit, push, merge main và nâng snapshot lên Golden = Y (chưa gắn tag CP1). Cập nhật hậu-CP1 (2026-12-29): PO đã hoàn tất gói CI/hygiene (PR #14/#15/#17/#18) và gắn tag v0.1.0-cp1 tại main @ dd6a210.`

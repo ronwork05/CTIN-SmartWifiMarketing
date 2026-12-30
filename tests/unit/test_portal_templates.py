@@ -153,12 +153,12 @@ def _default_context(template_name: str) -> dict[str, Any]:
     if template_name == "base.html":
         return {
             "page_title": "CTIN Smart WiFi Portal",
-            "ssid": "CTIN-Lab-DemoBasic",
+            "ssid": "#CTIN-Lab-DemoBasic",
             "correlation_id": "corr-cp1-base-001",
         }
     if template_name == "cp1_entry.html":
         return {
-            "ssid": "CTIN-Lab-DemoBasic",
+            "ssid": "#CTIN-Lab-DemoBasic",
             "welcome_title": "Chao mung den voi CTIN Lab WiFi",
             "welcome_message": "Nhan Dong y de tiep tuc xac thuc truy cap Internet.",
             "terms_title": "Dieu khoan su dung WiFi",
@@ -172,7 +172,7 @@ def _default_context(template_name: str) -> dict[str, Any]:
     if template_name == "cp1_grant_post.html":
         action = _sample_grant_action()
         return {
-            "ssid": "CTIN-Lab-DemoBasic",
+            "ssid": "#CTIN-Lab-DemoBasic",
             "grant_action": action,
             "attempt_id": "00000000-0000-4000-8000-000000000901",
             "correlation_id": "corr-cp1-grant-001",
@@ -180,14 +180,14 @@ def _default_context(template_name: str) -> dict[str, Any]:
         }
     if template_name == "cp1_declined.html":
         return {
-            "ssid": "CTIN-Lab-DemoBasic",
+            "ssid": "#CTIN-Lab-DemoBasic",
             "message_key": "portal.declined",
             "retry_allowed": True,
             "attempt_id": "00000000-0000-4000-8000-000000000901",
             "correlation_id": "corr-cp1-declined-001",
         }
     return {
-        "ssid": "CTIN-Lab-DemoBasic",
+        "ssid": "#CTIN-Lab-DemoBasic",
         "error_code": ErrorCode.FAIL_CLOSED.value,
         "http_status": 503,
         "message": "He thong xac thuc tam thoi gian doan.",

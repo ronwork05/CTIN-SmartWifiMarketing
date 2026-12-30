@@ -88,8 +88,8 @@ SEED_POLICY_CONFIG: dict[str, Any] = {
 SEED_SCHEDULE_CONFIG: dict[str, Any] = {"timezone": "Asia/Ho_Chi_Minh", "always_on": True}
 SEED_TARGET_SCOPE: dict[str, Any] = {"scope": "ALL_TENANT"}
 SEED_SSID_MAP: dict[str, Any] = {
-    "CTIN-Lab-DemoBasic": "basic",
-    "CTIN-Lab-DemoAdvanced": "advanced",
+    "#CTIN-Lab-DemoBasic": "basic",
+    "#CTIN-Lab-DemoAdvanced": "advanced",
 }
 SEED_ALLOWED_GRANT_HOSTS: list[str] = ["captive-2022.aio.cloudauth.net"]
 SEED_AP_MAC_HASH = "v1:0000000000000000000000000000000000000000000000000000000000000001"

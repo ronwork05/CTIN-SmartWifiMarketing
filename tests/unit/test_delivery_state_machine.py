@@ -131,7 +131,7 @@ def _mock_query(
     ap: str = "mock-ap-01",
     mac: str = _SYNTHETIC_CLIENT_MAC,
     grant: str = "https://mock-grant.swm.local/grant",
-    ssid: str = "CTIN-Lab-DemoBasic",
+    ssid: str = "#CTIN-Lab-DemoBasic",
     ip: str = _SYNTHETIC_CLIENT_IP,
     apmac: str = _SYNTHETIC_AP_MAC,
 ) -> dict[str, str]:

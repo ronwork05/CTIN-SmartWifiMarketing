@@ -39,7 +39,7 @@ flowchart TD
 ### 2.1. `S1` — HPE Instant On AP22 (Cloud Portal)
 > `hpe_instant_on` có `Tier 2 = UNSUPPORTED` (không có API `provision`/`readback`). Mọi khôi phục thực hiện thủ công và đối chiếu bằng ảnh chụp từ gói `swm-ap22-cp1-*.tar.gz` ngoài repo.
 
-1. Nếu nghi ngờ cấu hình AP22 đang hở quyền truy cập: **tắt ngay 2 SSID Guest** (`CTIN-Lab-DemoBasic`, `CTIN-Lab-DemoAdvanced`) trên HPE Instant On Cloud Portal.
+1. Nếu nghi ngờ cấu hình AP22 đang hở quyền truy cập: **tắt ngay 2 SSID Guest** (`#CTIN-Lab-DemoBasic`, `#CTIN-Lab-DemoAdvanced`) trên HPE Instant On Cloud Portal.
 2. Mở gói snapshot `S1` gần nhất đã được xác minh checksum `SHA-256` trong `Snapshot Register` ngoài repo.
 3. Khôi phục thủ công từng mục theo ảnh/bảng snapshot:
    - `RADIUS Profile` (`SWM-Lab-FreeRADIUS`): Server `<lab-ip>`, Auth `UDP 1812`, Accounting `UDP 1813`, `Require Message-Authenticator = Checked`, Shared Secret từ `swm-lab-private/infra/.env`.

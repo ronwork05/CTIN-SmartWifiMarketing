@@ -20,7 +20,7 @@
 | :--- | :--- | :--- |
 | **HPE Instant On AP22** | Model `APIN0505` / SKU `R4W02A`, Firmware `3.4.2.0`, `Eth MAC: A8:BA:25:XX:XX:XX`, `S/N: <redacted>`, IP `<ap22-mgmt-ip>`, Uplink `<core-uplink>` | Quản trị qua HPE Instant On Cloud Portal (`Tier 2 = UNSUPPORTED`) |
 | **Lab VM (`VM_Lab`)** | Ubuntu Server `26.04.1 LTS` (đã chụp `Snapshot S3` nền sạch ngoài repo), `Bridged Adapter` `<netplan-interface>` IP tĩnh `<lab-ip>`, `NTP Etc/UTC`, DNS nội bộ `swm-lab-dns` (`dnsmasq` tại `<lab-ip>:53`) | Chờ áp Netplan `<lab-ip>` + UFW Lớp 2 trước khi cài Docker Engine & `CP1-17` |
-| **2 SSID Lab** | `CTIN-Lab-DemoBasic`, `CTIN-Lab-DemoAdvanced` (`2.4/5 GHz`, `Wi-Fi Enhanced Open`, `Guest Portal = Checked`) | Dùng `AP-NAT + Restricted` cho CP1 Lab (PO duyệt `2026-12-23`; Tagged VLAN dời sang trước `Test Small Size`) |
+| **2 SSID Lab** | `#CTIN-Lab-DemoBasic`, `#CTIN-Lab-DemoAdvanced` (`2.4/5 GHz`, `Wi-Fi Enhanced Open`, `Guest Portal = Checked`) | Dùng `AP-NAT + Restricted` cho CP1 Lab (PO duyệt `2026-12-23`; Tagged VLAN dời sang trước `Test Small Size`) |
 | **Thiết bị iOS** | `<ios-device-profile>` (ghi `model`, `iOS version`, trạng thái Private Wi-Fi Address) | Chờ cài Local Lab Root CA (`A-LAB-04`) |
 | **Thiết bị Android** | `<android-device-profile>` (ghi `model`, `Android version`, trạng thái Randomized MAC) | Chờ cài Local Lab Root CA (`A-LAB-04`) |
 | **Thiết bị Windows** | `<windows-device-profile>` (ghi `OS build`, trạng thái Random Hardware Addresses) | Chờ cài Local Lab Root CA (`A-LAB-04`) |
@@ -115,7 +115,7 @@
    - `Allowed Domains`: `<portal-domain>` *(lưu ý tại `CP1-17`: kiểm tra thực nghiệm xem AP22 có cần bổ sung `captive-2022.aio.cloudauth.net` cho bước `HTML_FORM_POST` pre-auth hay không)*
    - Social Networks: **Tắt toàn bộ**; **không** bật chế độ Fail-Open/Bypass.
 4. **2 Guest SSID Lab (Active, `2.4/5 GHz`, `Wi-Fi Enhanced Open`, `Guest Portal = Checked`):**
-   - `CTIN-Lab-DemoBasic` & `CTIN-Lab-DemoAdvanced`
+   - `#CTIN-Lab-DemoBasic` & `#CTIN-Lab-DemoAdvanced`
    - `DNS Servers`: `Static` (`Primary: <lab-ip>`, `Secondary: để trống`)
    - `Access Control`: `Network Destinations` (Restricted LAN — chỉ mở đích `<lab-ip>`)
 5. **Giới hạn Cloud Portal đã khảo sát (`A-LAB-06`):**

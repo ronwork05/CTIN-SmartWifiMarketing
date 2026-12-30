@@ -30,7 +30,7 @@
 
 | Thành phần | Thông số cần ghi (ngoài repo) | Giá trị mẫu / Placeholder |
 | :--- | :--- | :--- |
-| **AP22** | Model `APIN0505` / SKU `R4W02A`, Firmware `3.4.2.0`, `S/N`, `Eth MAC`, IP quản trị, SSID `CTIN-Lab-DemoBasic` & `CTIN-Lab-DemoAdvanced` | `S/N: <redacted>`, `MAC: A8:BA:25:XX:XX:XX`, `<ap22-mgmt-ip>` |
+| **AP22** | Model `APIN0505` / SKU `R4W02A`, Firmware `3.4.2.0`, `S/N`, `Eth MAC`, IP quản trị, SSID `#CTIN-Lab-DemoBasic` & `#CTIN-Lab-DemoAdvanced` | `S/N: <redacted>`, `MAC: A8:BA:25:XX:XX:XX`, `<ap22-mgmt-ip>` |
 | **Lab VM** | OS Ubuntu LTS, Hypervisor, vCPU/RAM, IP tĩnh, NTP `Etc/UTC` (`timedatectl`) | `<lab-ip>` |
 | **Thiết bị iOS** | Model, iOS version, trạng thái Private Wi-Fi Address (bật/tắt), cài Local CA (`Y/N`) | `<ios-device-profile>` |
 | **Thiết bị Android** | Model, Android version, trạng thái Randomized MAC (bật/tắt), cài Local CA (`Y/N`) | `<android-device-profile>` |

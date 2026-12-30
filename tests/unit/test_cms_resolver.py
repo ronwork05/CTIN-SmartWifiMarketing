@@ -149,7 +149,7 @@ async def test_priority_beats_specificity() -> None:
             [ap_specific_low_prio, tenant_wide_high_prio, _seed_default_candidate()]
         )
     )
-    resolved = await resolver.resolve(_target(), ssid="CTIN-Lab-DemoBasic", now=now)
+    resolved = await resolver.resolve(_target(), ssid="#CTIN-Lab-DemoBasic", now=now)
     assert resolved.campaign_id == tenant_wide_high_prio.campaign_id
     assert resolved.is_fallback is False
 
@@ -196,41 +196,41 @@ async def test_specificity_hierarchy_ap_group_location_depth_all_tenant() -> Non
         name="AP+SSID",
         priority=10,
         activated_at=same_time,
-        target_scope={"scope": "AP", "ap_id": str(AP_ID), "ssid": "CTIN-Lab-DemoBasic"},
+        target_scope={"scope": "AP", "ap_id": str(AP_ID), "ssid": "#CTIN-Lab-DemoBasic"},
     )
 
     # Full chain: AP+SSID > AP > GROUP > Zone(depth 3) > Floor(depth 2) > Site(depth 0) > ALL_TENANT
     res = await CampaignResolver(
         InMemoryCampaignRepository([c_all, c_site, c_floor, c_zone, c_group, c_ap, c_ap_ssid])
-    ).resolve(_target(), ssid="CTIN-Lab-DemoBasic", now=now)
+    ).resolve(_target(), ssid="#CTIN-Lab-DemoBasic", now=now)
     assert res.campaign_id == c_ap_ssid.campaign_id
     assert res.specificity.scope == TargetScopeKind.AP
     assert res.specificity.ssid_specific is True
 
     res = await CampaignResolver(
         InMemoryCampaignRepository([c_all, c_site, c_floor, c_zone, c_group, c_ap])
-    ).resolve(_target(), ssid="CTIN-Lab-DemoBasic", now=now)
+    ).resolve(_target(), ssid="#CTIN-Lab-DemoBasic", now=now)
     assert res.campaign_id == c_ap.campaign_id
 
     res = await CampaignResolver(
         InMemoryCampaignRepository([c_all, c_site, c_floor, c_zone, c_group])
-    ).resolve(_target(), ssid="CTIN-Lab-DemoBasic", now=now)
+    ).resolve(_target(), ssid="#CTIN-Lab-DemoBasic", now=now)
     assert res.campaign_id == c_group.campaign_id
 
     res = await CampaignResolver(
         InMemoryCampaignRepository([c_all, c_site, c_floor, c_zone])
-    ).resolve(_target(), ssid="CTIN-Lab-DemoBasic", now=now)
+    ).resolve(_target(), ssid="#CTIN-Lab-DemoBasic", now=now)
     assert res.campaign_id == c_zone.campaign_id
     assert res.specificity.location_depth == 3
 
     res = await CampaignResolver(InMemoryCampaignRepository([c_all, c_site, c_floor])).resolve(
-        _target(), ssid="CTIN-Lab-DemoBasic", now=now
+        _target(), ssid="#CTIN-Lab-DemoBasic", now=now
     )
     assert res.campaign_id == c_floor.campaign_id
     assert res.specificity.location_depth == 2
 
     res = await CampaignResolver(InMemoryCampaignRepository([c_all, c_site])).resolve(
-        _target(), ssid="CTIN-Lab-DemoBasic", now=now
+        _target(), ssid="#CTIN-Lab-DemoBasic", now=now
     )
     assert res.campaign_id == c_site.campaign_id
     assert res.specificity.location_depth == 0
@@ -353,7 +353,7 @@ async def test_non_active_and_other_tenant_candidates_are_ignored() -> None:
             ]
         )
     )
-    resolved = await resolver.resolve(_target(), ssid="CTIN-Lab-DemoBasic", now=now)
+    resolved = await resolver.resolve(_target(), ssid="#CTIN-Lab-DemoBasic", now=now)
     assert resolved.campaign_id == SEED_DEFAULT_CAMPAIGN_ID
     assert resolved.is_fallback is True
 
@@ -508,7 +508,7 @@ async def test_resolved_ap_context_from_nms_works_directly_with_cms_resolver() -
         ap_identifier="ctin-lab-ap22-01",
         vendor_code="hpe_instant_on",
         allowed_grant_hosts=tuple(SEED_ALLOWED_GRANT_HOSTS),
-        resolved_ssid="CTIN-Lab-DemoBasic",
+        resolved_ssid="#CTIN-Lab-DemoBasic",
     )
     resolved = await CampaignResolver(
         InMemoryCampaignRepository([_seed_default_candidate()])
