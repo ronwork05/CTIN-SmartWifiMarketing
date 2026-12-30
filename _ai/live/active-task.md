@@ -4,43 +4,46 @@
 
 ## Metadata
 
-- **Task ID:** `CP2-GATE-001`
-- **Title:** Pre-Batch Gate & SSOT Sync CP2 (Khóa giao tiếp Batch 1 & Checklist Snapshot S1..S4)
+- **Task ID:** `CP2-BATCH1-001`
+- **Title:** Batch 1 (`CP2-01..03`) — Auth/RBAC, `admin-ui` Scaffold, Edge Isolation & Commit Gate
 - **Status:** `done` (`idle` | `in_progress` | `blocked` | `done`)
-- **Branch:** `feat/cp2-nms-and-portal` *(tách từ `main` `3336d07`, tag `v0.1.0-cp1` — dừng cổng chờ PO mở Batch 1)*
-- **Owner:** Principal Solutions Architect & Release Gate Lead
+- **Branch:** `feat/cp2-nms-and-portal` *(branched from `main` `3336d07`, tag `v0.1.0-cp1`)*
+- **Owner:** Principal Release Auditor & Batch 1 Execution Team
 - **Updated:** `2026-12-30`
 
 ## Objective
 
-- Ghi nhận PO phê duyệt `SWM-PLN-CP2-EXEC` (`Approved`) và `ADR-013` (`Accepted`), khóa 3 thông số giao tiếp cho Batch 1 (`CP2-01..03`), chuẩn bị checklist/lệnh Pre-CP2 Golden Snapshot `S1..S4` trước `m002_cp2_auth_rbac`, và bàn giao tại cổng dừng trước khi viết code.
+- Thực thi, kiểm toán và sửa sạch mọi finding (`B-01..B-04`, `M-01..M-04`) của Batch 1 (`CP2-01..03`), ghi nhận PO xác nhận Pre-CP2 Golden Snapshot `S1..S4` đã hoàn tất & kiểm chứng restore ngoài repo, đồng bộ tài liệu `.md` và thực hiện các commit nguyên tử cục bộ (không `push`/`merge`/`tag`).
 
 ## Scope & Non-Goals
 
-- **In scope:** Tài liệu `.md` trong `Planning/`, `_ai/live/`, và `_ai/archive/2026-12-30-cp2-plan-001.md`.
-- **Out of scope:** `backend/**`, `frontend/**`, `admin-ui/**`, `infra/**`, `migrations/**`, `tests/**`, `git commit`/`push`/`merge`/`tag`.
+- **In scope:** `CP2-01` (Auth/RBAC + `m002_cp2_auth_rbac`), `CP2-02` (`admin-ui/` standalone + CI), `CP2-03` (Nginx Admin Edge + Compose + UFW/`DOCKER-USER`), `check_redaction.py` (`.next`/`out`), `.gitignore`, đồng bộ `.md`, commit cục bộ.
+- **Out of scope:** `portal.conf.template`, `git push`/`merge`/`tag`, triển khai live trên `VM_Lab`, Batch 2 (`CP2-04..06`).
 
 ## Checklist
 
-- [x] Lưu trữ task hoàn tất `CP2-PLAN-001` vào `_ai/archive/2026-12-30-cp2-plan-001.md`.
-- [x] Nâng `ADR-013` sang `Accepted` và đồng bộ `SWM-PLN-CP2-EXEC = Approved` tại `Planning/00-index.md`, `01`, `03`, `05`, `08`, và `cp2-execution-plan.md`.
-- [x] Khóa 3 thông số giao tiếp Batch 1 (`auth` API, cookie/CSRF double-submit, `admin-ui` port/network) tại [cp2-execution-plan.md](../../Planning/checkpoints/cp2-execution-plan.md) §2.0 và đồng bộ [03-system-design-document.md](../../Planning/03-system-design-document.md).
-- [x] Bổ sung checklist & lệnh Pre-CP2 Golden Snapshot `S1..S4` (placeholder-safe) trước `m002_cp2_auth_rbac` tại [cp2-execution-plan.md](../../Planning/checkpoints/cp2-execution-plan.md) §5.1.
-- [x] Cập nhật `_ai/live/active-task.md` và `_ai/live/handoff.md` (`<60` dòng), gỡ blocker PO Sign-off kế hoạch & ADR-013.
-- [ ] PO xác nhận mở Batch 1 (`CP2-01..03`) và thực thi Pre-CP2 Golden Snapshot `S1..S4` ngoài repo trước khi chạy `m002_cp2_auth_rbac`.
+- [x] `CP2-01`: Migration `m002_cp2_auth_rbac` (`users`, `roles`, `memberships`, triggers, `downgrade()`), env-driven seed, Argon2id, `swm_admin_session` + `swm_admin_csrf` + `X-CSRF-Token`, `auth_version`, login rate limit, MFA flag, RBAC API `/api/v1/auth/{login,logout,me}`.
+- [x] `CP2-02`: `admin-ui/` (`Next.js` App Router, `output: 'standalone'`, `PORT=3000`, `TZ=Etc/UTC`, non-root, `0` biểu đồ CP3) & CI `admin-ui-quality`.
+- [x] `CP2-03`: `admin.conf.template` (`8443`, `deny <ap22-mgmt-ip>` trước `allow <admin-lan-cidr>`), `docker-compose.yml` (`512m` RAM, `swm_internal` only), `.env.example`, UFW & `DOCKER-USER` templates; `portal.conf.template` giữ nguyên.
+- [x] Khắc phục toàn bộ finding kiểm toán `B-01..B-04` (`location_scope` contract, `ruff format`, `*.tsbuildinfo`, LF) và `M-01..M-04` (CI `nginx -t` cả 2 template, `test_m002` trong `db-integration`, `SWM_ADMIN_*` env docs/compose, skip `.next`/`out` trong `check_redaction.py`).
+- [x] PO xác nhận đã hoàn tất và kiểm chứng restore bộ **Pre-CP2 Golden Snapshot `S1..S4`** ngoài repo (`2026-12-30`).
+- [x] Lưu trữ `CP2-GATE-001`, cập nhật `Planning/00-index.md`, `Planning/checkpoints/cp2-execution-plan.md`, `README.md`, `_ai/live/active-task.md`, `_ai/live/handoff.md`.
+- [x] Commit nguyên tử cục bộ trên `feat/cp2-nms-and-portal` (`CP2-01`, `CP2-02`, `CP2-03`, `docs`).
+- [ ] PO xác nhận mở Batch 2 (`CP2-04..06`).
 
 ## Verification Commands
 
 ```bash
-markdownlint-cli2 "**/*.md"
-python infra/scripts/check_redaction.py . --exclude "tests/*" --exclude "Planning/docs/*" --format text
-git status --short
+python infra/scripts/check_redaction.py . --exclude "tests/*" --exclude "Planning/docs/*" --exclude "admin-ui/package-lock.json" --format text
+python infra/scripts/check_zero_vendor_branching.py backend/src/swm --format text
+node admin-ui/scripts/check-zero-vendor-branching.mjs admin-ui/src --format text
+docker compose -f infra/docker-compose.yml config -q
+git status --short -uall
 ```
 
 ## References
 
 - SSOT Index: [Planning/00-index.md](../../Planning/00-index.md)
-- CP2 Plan (Approved): [cp2-execution-plan.md](../../Planning/checkpoints/cp2-execution-plan.md)
-- ADR-013 (Accepted): [08-architecture-decision-records.md](../../Planning/08-architecture-decision-records.md)
+- CP2 Plan (In Progress `3/18`): [cp2-execution-plan.md](../../Planning/checkpoints/cp2-execution-plan.md)
 - SDD (Batch 1 Auth/CSRF/Edge): [03-system-design-document.md](../../Planning/03-system-design-document.md)
 - Snapshot Strategy (`S1..S4`): [07-snapshot-rollback-and-recovery-strategy.md](../../Planning/07-snapshot-rollback-and-recovery-strategy.md)

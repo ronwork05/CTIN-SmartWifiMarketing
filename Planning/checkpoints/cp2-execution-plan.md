@@ -9,7 +9,7 @@
 | **Quyết định nền** | `B2` / `ADR-008`, `ADR-010..012`, **`ADR-013 (Accepted — 2026-12-30)`** |
 | **Cổng dừng & Phê duyệt** | **PO / Researcher** — Reviewer duy nhất ([00-index.md](../00-index.md) §5.3, [06](../06-lab-test-matrix-and-acceptance.md) §6.2) |
 
-> **Progress Summary:** `Tổng số task: 18` | `Done: 0` | `In Progress: 0` | `Todo: 18` | `Trạng thái: APPROVED (2026-12-30, ADR-013 Accepted) — Pre-Batch Gate hoàn tất; sẵn sàng mở Batch 1 (CP2-01..03) sau xác nhận của PO`
+> **Progress Summary:** `Tổng số task: 18` | `Done: 3 (CP2-01..03)` | `In Progress: 0` | `Todo: 15` | `Trạng thái: IN PROGRESS (2026-12-30) — Pre-CP2 Golden Snapshot S1..S4 đã hoàn tất & kiểm chứng restore ngoài repo (PO xác nhận); Batch 1 (CP2-01..03) hoàn tất & đạt Commit Gate; sẵn sàng mở Batch 2 (CP2-04..06)`
 >
 > **Nguyên tắc vệ sinh bảo mật:** Tài liệu này chỉ sử dụng placeholder chuẩn (`<lab-ip>`, `<ap22-mgmt-ip>`, `<portal-domain>`, `<admin-domain>`, `<admin-lan-cidr>`, `<guest-vlan-id>`, `A8:BA:25:XX:XX:XX`, `09***123`, `captive-2022.aio.cloudauth.net`, `https://example.com/demo-landing`). Tuyệt đối **không** ghi `.env`, mật khẩu, API key, shared secret RADIUS, token, khóa mã hóa, PII hay IP/MAC/VLAN/hostname/Serial nội bộ thật.
 
@@ -119,7 +119,7 @@ Ba thông số giao tiếp dưới đây đã được **khóa** trước khi m�
 
 > Mỗi task chỉ định rõ **write-owner** duy nhất theo [AGENTS.md](../../AGENTS.md) §4.1. Trong cùng một Batch, 3 task sở hữu bề mặt file độc lập 100%.
 
-### Batch 1 — `CP2-0` Đợt 1: Nền tảng Auth/RBAC, `admin-ui/` & Cô lập Edge
+### Batch 1 — `CP2-0` Đợt 1: Nền tảng Auth/RBAC, `admin-ui/` & Cô lập Edge *(Done — 2026-12-30)*
 
 | ID | Write-Owner | Nội dung & Đầu ra cụ thể | Phạm vi sở hữu (Độc lập) | Tiêu chí `Done` & Ánh xạ |
 | :--- | :--- | :--- | :--- | :--- |
@@ -173,6 +173,8 @@ Ba thông số giao tiếp dưới đây đã được **khóa** trước khi m�
 
 ### 5.1. Checklist & Lệnh Pre-CP2 Golden Snapshot (`S1..S4`) trước `m002_cp2_auth_rbac`
 
+> **Trạng thái Pre-CP2 Golden Snapshot (`2026-12-30`):** **PO đã xác nhận hoàn tất và kiểm chứng restore bộ Pre-CP2 Golden Snapshot `S1..S4` ngoài repo** tại `<lab-private-dir>/snapshots/pre-cp2/` (không lưu IP, đường dẫn thật hay checksum thật trong Git). Batch 1 (`CP2-01..03`) đã hoàn tất & vượt Commit Gate; DB Lab đủ điều kiện nâng cấp `m002_cp2_auth_rbac` theo đúng quy trình vận hành.
+>
 > **Điều kiện tiên quyết:** Không có phiên kiểm thử đang chạy; đồng hồ `Etc/UTC` (`date -u`); code ở nền `v0.1.0-cp1` (`3336d07`) / nhánh `feat/cp2-nms-and-portal`; DB đang ở `m001_cp1_foundation` (**chưa** chạy `m002_cp2_auth_rbac`). Toàn bộ file snapshot và `Snapshot Register` lưu **ngoài repo** tại `<lab-private-dir>/snapshots/pre-cp2/` (theo quy ước tên [07](../07-snapshot-rollback-and-recovery-strategy.md) §2.2; cấm commit hoặc ghi giá trị thật vào Git).
 
 | Asset | Tên bản ghi (UTC) | Nội dung bắt buộc chụp | Xác minh | Lưu trữ |
@@ -230,4 +232,4 @@ sha256sum "$SNAP_DIR"/*-"${TS}"-* > "$SNAP_DIR/swm-pre-cp2-${TS}.sha256"
   3. Trước khi chạy `m003_cp2_lead_consent` (`S4`).
   4. Trước khi chuyển AP22 SSID sang template engine `CP2-b` (`S1`, `S4`).
   5. **Golden Snapshot CP2** ngay sau khi PO ký duyệt nghiệm thu CP2 ([06](../06-lab-test-matrix-and-acceptance.md) §6.2).
-- **Cổng dừng bắt buộc:** `SWM-PLN-CP2-EXEC` và `ADR-013` đã được PO phê duyệt ngày `2026-12-30`. Các cổng dừng PO tiếp theo gồm: (a) xác nhận mở **Batch 1 (`CP2-01..03`)** sau khi hoàn tất Pre-CP2 Golden Snapshot `S1..S4` ngoài repo, (b) mọi thao tác `git merge`/`tag`/`push`, và (c) ký duyệt nghiệm thu `CP2` ([06](../06-lab-test-matrix-and-acceptance.md) §6.2) trước khi sang `CP3`.
+- **Cổng dừng bắt buộc:** `SWM-PLN-CP2-EXEC` và `ADR-013` đã được PO phê duyệt ngày `2026-12-30`. Pre-CP2 Golden Snapshot `S1..S4` ngoài repo đã được PO xác nhận hoàn tất & kiểm chứng restore (`2026-12-30`), và **Batch 1 (`CP2-01..03`)** đã hoàn tất & đạt Commit Gate. Các cổng dừng PO tiếp theo gồm: (a) xác nhận mở **Batch 2 (`CP2-04..06`)** và các batch kế tiếp, (b) mọi thao tác `git merge`/`tag`/`push`, và (c) ký duyệt nghiệm thu `CP2` ([06](../06-lab-test-matrix-and-acceptance.md) §6.2) trước khi sang `CP3`.

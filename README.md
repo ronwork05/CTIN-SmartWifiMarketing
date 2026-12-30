@@ -1,6 +1,6 @@
 # CTIN Smart WiFi Marketing (SWM)
 
-Nền tảng **CTIN Smart WiFi Marketing (SWM)** — khởi tạo lại từ đầu (**Clean-Slate Rebuild / First-Principles Reset**, `Active Baseline v2.0`, ngày `2026-12-16`). **Checkpoint 1 (CP1 — Hardware-First & Multi-Vendor Foundation) đã hoàn tất (`27/27` task `Done`, `12/12` TC PASS trên AP22 thật), được PO ký duyệt ngày `2026-12-24`**, đã merge vào `main`, gắn tag `v0.1.0-cp1` (`2026-12-30`, tại `3336d07` sau gói post-CP1 hygiene & chuẩn hóa cấu trúc PR #19) và sẵn sàng mở khóa **Checkpoint 2 (CP2)**.
+Nền tảng **CTIN Smart WiFi Marketing (SWM)** — khởi tạo lại từ đầu (**Clean-Slate Rebuild / First-Principles Reset**, `Active Baseline v2.0`, ngày `2026-12-16`). **Checkpoint 1 (CP1 — Hardware-First & Multi-Vendor Foundation) đã hoàn tất (`27/27` task `Done`, `12/12` TC PASS trên AP22 thật), được PO ký duyệt ngày `2026-12-24`**, đã merge vào `main` và gắn tag `v0.1.0-cp1` (`2026-12-30`, tại `3336d07` sau gói post-CP1 hygiene & chuẩn hóa cấu trúc PR #19). **Checkpoint 2 (CP2 — `ADR-013 Accepted`) đang triển khai**: Pre-CP2 Golden Snapshot `S1..S4` ngoài repo đã được PO xác nhận hoàn tất & kiểm chứng restore (`2026-12-30`), và **Batch 1 (`CP2-01..03`: Auth/RBAC, `admin-ui` scaffold, cô lập Edge)** đã hoàn tất (`3/18` task `Done`).
 
 ---
 
@@ -20,10 +20,11 @@ Mọi quyết định sản phẩm, kiến trúc, mô hình dữ liệu và tiê
 | [05-data-and-analytics-model.md](./Planning/05-data-and-analytics-model.md) | Canonical Domain Model (18 bảng / 6 nhóm miền), định danh 2 tầng, PII/Consent & KPI |
 | [06-lab-test-matrix-and-acceptance.md](./Planning/06-lab-test-matrix-and-acceptance.md) | Inventory Lab, Test Suite `TC-CP1/2/3`, đối soát log `UTC ±5s`, Redaction & Sign-off |
 | [07-snapshot-rollback-and-recovery-strategy.md](./Planning/07-snapshot-rollback-and-recovery-strategy.md) | Chiến lược Snapshot `S1..S4`, Rollback `< 15 phút`, xử lý sự cố Fail-Closed |
-| [08-architecture-decision-records.md](./Planning/08-architecture-decision-records.md) | Nhật ký quyết định kiến trúc `ADR-001..ADR-012` |
+| [08-architecture-decision-records.md](./Planning/08-architecture-decision-records.md) | Nhật ký quyết định kiến trúc `ADR-001..ADR-013` |
 | [09-risks-assumptions-and-open-items.md](./Planning/09-risks-assumptions-and-open-items.md) | Sổ rủi ro `R-01..10`, giả định Lab `A-LAB-01..06`, `TBD-01..07`, checklist sang Small Size |
 | [checkpoints/checkpoint-1-execution-plan.md](./Planning/checkpoints/checkpoint-1-execution-plan.md) | Kế hoạch triển khai thực thi Checkpoint 1 theo 9 nhóm (27 task) — **Completed & PO Signed-off (`2026-12-24`)** |
 | [checkpoints/cp1-acceptance-packet.md](./Planning/checkpoints/cp1-acceptance-packet.md) | Hồ sơ nghiệm thu CP1 (`12/12` TC PASS, `INV-1..5`, Redaction 7/7, Golden `S1..S4`) — **PO Signed-off (`2026-12-24`)** |
+| [checkpoints/cp2-execution-plan.md](./Planning/checkpoints/cp2-execution-plan.md) | Kế hoạch triển khai thực thi Checkpoint 2 (18 task, `CP2-0` NMS → `CP2-a` → `CP2-b`) — **Approved; In Progress (`3/18` Batch 1 `Done`, Snapshot `S1..S4` đã xác nhận ngoài repo)** |
 
 > **Lưu ý:** Kho [Planning/docs/](./Planning/docs/) chỉ lưu tài liệu tham khảo lịch sử ở trạng thái *chỉ đọc*, **không** phải baseline thiết kế.
 
@@ -34,6 +35,7 @@ Mọi quyết định sản phẩm, kiến trúc, mô hình dữ liệu và tiê
 ```text
 .
 ├── backend/                   # FastAPI Modular Monolith, Alembic, Portal SSR (Jinja2 + HTMX)
+├── admin-ui/                  # Next.js App Router standalone, CP2-0 NMS Console (chỉ gắn swm_internal)
 ├── infra/                     # Docker Compose, Nginx, FreeRADIUS 3.x, scripts INV-4/5 & runbooks
 ├── tests/                     # Unit, Contract & Integration tests (fail-closed, capability truth)
 ├── Planning/                  # [SSOT | Sync Drive #1] 00-index.md, 00-workflow-guide.md, 00..09, checkpoints/, docs/
@@ -57,7 +59,7 @@ docker compose -f infra/docker-compose.yml config -q
 
 # Chạy các cổng kiểm tra chất lượng & bất biến (hoặc dùng `make` khi có GNU Make)
 python infra/scripts/check_zero_vendor_branching.py backend/src/swm --format text
-python infra/scripts/check_redaction.py . --exclude "tests/*" --exclude "Planning/docs/*" --format text
+python infra/scripts/check_redaction.py . --exclude "tests/*" --exclude "Planning/docs/*" --exclude "admin-ui/package-lock.json" --format text
 ruff check --config backend/pyproject.toml backend/src backend/alembic infra/scripts tests
 mypy --config-file backend/pyproject.toml backend/src/swm backend/alembic infra/scripts tests
 pytest -c backend/pyproject.toml tests/unit tests/contract tests/integration/test_portal_flow_fail_closed.py tests/integration/test_capability_truth_and_static_checks.py
